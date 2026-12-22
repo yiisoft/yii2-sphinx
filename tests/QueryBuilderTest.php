@@ -25,6 +25,14 @@ class QueryBuilderTest extends TestCase
         return new QueryBuilder($this->getConnection());
     }
 
+    public function testBuildFromString(): void
+    {
+        $builder = $this->createQueryBuilder();
+        $params = [];
+        $this->assertSame('FROM `articles`', $builder->buildFrom('articles', $params));
+        $this->assertSame('FROM `articles` `a`', $builder->buildFrom('articles AS a', $params));
+    }
+
     /**
      * @return array<mixed> test data.
      */

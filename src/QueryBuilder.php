@@ -524,7 +524,7 @@ class QueryBuilder extends BaseObject
     }
 
     /**
-     * @param array<mixed> $indexes
+     * @param string|array<mixed> $indexes
      * @param array<mixed> $params the binding parameters to be populated
      * @return string the FROM clause built from [[query]].
      */
@@ -532,6 +532,9 @@ class QueryBuilder extends BaseObject
     {
         if (empty($indexes)) {
             return '';
+        }
+        if (is_string($indexes)) {
+            $indexes = [$indexes];
         }
 
         foreach ($indexes as $i => $index) {
