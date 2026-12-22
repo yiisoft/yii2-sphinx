@@ -6,6 +6,8 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yii\sphinx;
 
 use yii\base\BaseObject;
@@ -20,7 +22,7 @@ use yii\db\Exception;
  * @property-read string[] $indexNames All index names in the Sphinx.
  * @property-read IndexSchema[] $indexSchemas The metadata for all indexes in the Sphinx. Each array element
  * is an instance of [[IndexSchema]] or its child class.
- * @property-read array $indexTypes All index types in the Sphinx in format: index name => index type.
+ * @property-read array<mixed> $indexTypes All index types in the Sphinx in format: index name => index type.
  * @property-read QueryBuilder $queryBuilder The query builder for this connection.
  *
  * @author Paul Klimov <klimov.paul@gmail.com>
@@ -31,28 +33,28 @@ class Schema extends BaseObject
     /**
      * The following are the supported abstract column data types.
      */
-    public const TYPE_PK = 'pk';
-    public const TYPE_STRING = 'string';
-    public const TYPE_INTEGER = 'integer';
-    public const TYPE_BIGINT = 'bigint';
-    public const TYPE_FLOAT = 'float';
-    public const TYPE_TIMESTAMP = 'timestamp';
-    public const TYPE_BOOLEAN = 'boolean';
+    public const string TYPE_PK = 'pk';
+    public const string TYPE_STRING = 'string';
+    public const string TYPE_INTEGER = 'integer';
+    public const string TYPE_BIGINT = 'bigint';
+    public const string TYPE_FLOAT = 'float';
+    public const string TYPE_TIMESTAMP = 'timestamp';
+    public const string TYPE_BOOLEAN = 'boolean';
 
     /**
      * @var Connection the Sphinx connection
      */
     public $db;
     /**
-     * @var array list of ALL index names in the Sphinx
+     * @var array<mixed>|null list of ALL index names in the Sphinx
      */
-    private $_indexNames;
+    private ?array $_indexNames = null;
     /**
-     * @var array list of ALL index types in the Sphinx (index name => index type)
+     * @var array<mixed>|null list of ALL index types in the Sphinx (index name => index type)
      */
-    private $_indexTypes;
+    private ?array $_indexTypes = null;
     /**
-     * @var array list of loaded index metadata (index name => IndexSchema)
+     * @var array<mixed> list of loaded index metadata (index name => IndexSchema)
      */
     private $_indexes = [];
     /**
@@ -61,7 +63,7 @@ class Schema extends BaseObject
     private $_builder;
 
     /**
-     * @var array mapping from physical column types (keys) to abstract column types (values)
+     * @var array<mixed> mapping from physical column types (keys) to abstract column types (values)
      */
     public $typeMap = [
         'field' => self::TYPE_STRING,
@@ -100,7 +102,7 @@ class Schema extends BaseObject
      * @param IndexSchema $index the index metadata object
      * @param string $name the index name
      */
-    protected function resolveIndexNames($index, $name)
+    protected function resolveIndexNames($index, $name): void
     {
         $index->name = str_replace('`', '', $name);
     }
@@ -109,7 +111,7 @@ class Schema extends BaseObject
      * Resolves the index name.
      * @param IndexSchema $index the index metadata object
      */
-    protected function resolveIndexType($index)
+    protected function resolveIndexType($index): void
     {
         $indexTypes = $this->getIndexTypes();
         $index->type = array_key_exists($index->name, $indexTypes) ? $indexTypes[$index->name] : 'unknown';
@@ -132,8 +134,7 @@ class Schema extends BaseObject
         $realName = $this->getRawIndexName($name);
 
         if ($db->enableSchemaCache && !in_array($name, $db->schemaCacheExclude, true)) {
-            /* @var $cache Cache */
-            $cache = is_string($db->schemaCache) ? Yii::$app->get($db->schemaCache, false) : $db->schemaCache;
+            $cache = is_string($db->schemaCache) ? Yii::$app?->get($db->schemaCache, false) : $db->schemaCache;
             if ($cache instanceof Cache) {
                 $key = $this->getCacheKey($name);
                 if ($refresh || ($index = $cache->get($key)) === false) {
@@ -212,14 +213,14 @@ class Schema extends BaseObject
             $this->initIndexesInfo();
         }
 
-        return $this->_indexNames;
+        return $this->_indexNames ?? [];
     }
 
     /**
      * Returns all index types in the Sphinx.
      * @param bool $refresh whether to fetch the latest available index types. If this is false,
      * index types fetched previously (if available) will be returned.
-     * @return array all index types in the Sphinx in format: index name => index type.
+     * @return array<mixed> all index types in the Sphinx in format: index name => index type.
      */
     public function getIndexTypes($refresh = false)
     {
@@ -227,13 +228,13 @@ class Schema extends BaseObject
             $this->initIndexesInfo();
         }
 
-        return $this->_indexTypes;
+        return $this->_indexTypes ?? [];
     }
 
     /**
      * Initializes information about name and type of all index in the Sphinx.
      */
-    protected function initIndexesInfo()
+    protected function initIndexesInfo(): void
     {
         $this->_indexNames = [];
         $this->_indexTypes = [];
@@ -247,7 +248,7 @@ class Schema extends BaseObject
 
     /**
      * Returns all index names in the Sphinx.
-     * @return array all index names in the Sphinx.
+     * @return array<mixed> all index names in the Sphinx.
      */
     protected function findIndexes()
     {
@@ -296,10 +297,9 @@ class Schema extends BaseObject
      * This method cleans up all cached index schemas so that they can be re-created later
      * to reflect the Sphinx schema change.
      */
-    public function refresh()
+    public function refresh(): void
     {
-        /* @var $cache Cache */
-        $cache = is_string($this->db->schemaCache) ? Yii::$app->get($this->db->schemaCache, false) : $this->db->schemaCache;
+        $cache = is_string($this->db->schemaCache) ? Yii::$app?->get($this->db->schemaCache, false) : $this->db->schemaCache;
         if ($this->db->enableSchemaCache && $cache instanceof Cache) {
             TagDependency::invalidate($cache, $this->getCacheTag());
         }
@@ -319,14 +319,14 @@ class Schema extends BaseObject
     /**
      * Quotes a string value for use in a query.
      * Note that if the parameter is not a string, it will be returned without change.
-     * @param string $str string to be quoted
-     * @return string the properly quoted string
+     * @param mixed $str string to be quoted
+     * @return mixed the properly quoted string
      * @see https://www.php.net/manual/en/function.PDO-quote.php
      */
     public function quoteValue($str)
     {
         if (is_string($str)) {
-            return $this->db->getSlavePdo()->quote($str);
+            return ($this->db->getSlavePdo() ?? throw new \RuntimeException('Missing PDO connection.'))->quote($str);
         }
         return $str;
     }
@@ -405,7 +405,7 @@ class Schema extends BaseObject
     public function getRawIndexName($name)
     {
         if (strpos($name, '{{') !== false) {
-            $name = preg_replace('/\\{\\{(.*?)\\}\\}/', '\1', $name);
+            $name = preg_replace('/\\{\\{(.*?)\\}\\}/', '\1', $name) ?? throw new \RuntimeException(preg_last_error_msg());
 
             return str_replace('%', $this->db->tablePrefix, $name);
         } else {
@@ -504,7 +504,7 @@ class Schema extends BaseObject
      * @param IndexSchema $index the index metadata
      * @since 2.0.6
      */
-    protected function applyDefaultColumns($index)
+    protected function applyDefaultColumns($index): void
     {
         $column = $this->loadColumnSchema([
             'Field' => 'id',
@@ -516,7 +516,7 @@ class Schema extends BaseObject
 
     /**
      * Loads the column information into a [[ColumnSchema]] object.
-     * @param array $info column information
+     * @param array<mixed> $info column information
      * @return ColumnSchema the column schema object
      */
     protected function loadColumnSchema($info)

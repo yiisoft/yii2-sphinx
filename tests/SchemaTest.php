@@ -6,13 +6,14 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yiiunit\extensions\sphinx;
 
+use PHPUnit\Framework\Attributes\Group;
 use yii\caching\FileCache;
 
-/**
- * @group sphinx
- */
+#[Group('sphinx')]
 class SchemaTest extends TestCase
 {
     public function testFindIndexNames(): void
@@ -32,7 +33,7 @@ class SchemaTest extends TestCase
         $indexes = $schema->getIndexSchemas();
         $this->assertEquals(count($schema->getIndexNames()), count($indexes));
         foreach ($indexes as $index) {
-            $this->assertInstanceOf('yii\sphinx\IndexSchema', $index);
+            $this->assertNotEmpty($index->name);
         }
     }
 
@@ -71,6 +72,7 @@ class SchemaTest extends TestCase
         foreach ($values as $value) {
             $this->assertEquals($value[1], $schema->getPdoType($value[0]));
         }
+        $this->assertIsResource($fp);
         fclose($fp);
     }
 
@@ -79,10 +81,12 @@ class SchemaTest extends TestCase
         $schema = $this->getConnection()->getSchema();
 
         $index = $schema->getIndexSchema('yii2_test_article_index');
+        $this->assertNotNull($index);
         $this->assertEquals('local', $index->type);
         $this->assertFalse($index->isRt);
 
         $index = $schema->getIndexSchema('yii2_test_rt_index');
+        $this->assertNotNull($index);
         $this->assertEquals('rt', $index->type);
         $this->assertTrue($index->isRt);
     }
@@ -92,14 +96,16 @@ class SchemaTest extends TestCase
      */
     public function testGetSchemaPrimaryKey(): void
     {
-        /* @var $indexSchema \yii\sphinx\IndexSchema */
         $indexSchema = $this->getConnection()->getSchema()->getIndexSchema('yii2_test_item_index');
+        $this->assertNotNull($indexSchema);
         $this->assertEquals('id', $indexSchema->primaryKey);
 
         $indexSchema = $this->getConnection()->getSchema()->getIndexSchema('yii2_test_rt_index');
+        $this->assertNotNull($indexSchema);
         $this->assertEquals('id', $indexSchema->primaryKey);
 
         $indexSchema = $this->getConnection()->getSchema()->getIndexSchema('yii2_test_distributed');
+        $this->assertNotNull($indexSchema);
         $this->assertEquals('id', $indexSchema->primaryKey);
     }
 }

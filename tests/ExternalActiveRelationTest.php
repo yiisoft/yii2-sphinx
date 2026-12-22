@@ -6,22 +6,25 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yiiunit\extensions\sphinx;
 
+use PHPUnit\Framework\Attributes\Depends;
+use PHPUnit\Framework\Attributes\Group;
 use yiiunit\extensions\sphinx\data\ar\ActiveRecord;
 use yiiunit\extensions\sphinx\data\ar\ActiveRecordDb;
 use yiiunit\extensions\sphinx\data\ar\ArticleIndex;
 use yiiunit\extensions\sphinx\data\ar\ArticleDb;
 use yiiunit\extensions\sphinx\data\ar\TagDb;
 
-/**
- * @group sphinx
- */
+#[Group('sphinx')]
 class ExternalActiveRelationTest extends TestCase
 {
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     protected function setUp(): void
     {
         parent::setUp();
@@ -33,8 +36,8 @@ class ExternalActiveRelationTest extends TestCase
 
     public function testFindLazy(): void
     {
-        /* @var $article ArticleIndex */
         $article = ArticleIndex::findOne(['id' => 2]);
+        $this->assertNotNull($article);
 
         // has one :
         $this->assertFalse($article->isRelationPopulated('source'));
@@ -56,14 +59,16 @@ class ExternalActiveRelationTest extends TestCase
     {
         // has one :
         $articles = ArticleIndex::find()->with('source')->all();
+        $this->assertContainsOnlyInstancesOf(ArticleIndex::class, $articles);
         $this->assertEquals(20, count($articles));
         $this->assertTrue($articles[0]->isRelationPopulated('source'));
         $this->assertTrue($articles[1]->isRelationPopulated('source'));
-        $this->assertTrue($articles[0]->source instanceof ArticleDb);
-        $this->assertTrue($articles[1]->source instanceof ArticleDb);
+        $this->assertSame(ArticleDb::class, $articles[0]->source::class);
+        $this->assertSame(ArticleDb::class, $articles[1]->source::class);
 
         // has many :
         $articles = ArticleIndex::find()->with('tags')->limit(2)->all();
+        $this->assertContainsOnlyInstancesOf(ArticleIndex::class, $articles);
         $this->assertEquals(2, count($articles));
         $this->assertTrue($articles[0]->isRelationPopulated('tags'));
         $this->assertTrue($articles[1]->isRelationPopulated('tags'));
@@ -72,16 +77,14 @@ class ExternalActiveRelationTest extends TestCase
             $tags = $article->tags;
             $this->assertEquals(count($article->tag), count($tags));
             //var_dump($tags);
-            $this->assertTrue($tags[0] instanceof TagDb);
+            $this->assertSame(TagDb::class, $tags[0]::class);
             foreach ($tags as $tag) {
                 $this->assertTrue(in_array($tag->id, $article->tag));
             }
         }
     }
 
-    /**
-     * @depends testFindEager
-     */
+    #[Depends('testFindEager')]
     public function testFindWithSnippets(): void
     {
         $articles = ArticleIndex::find()

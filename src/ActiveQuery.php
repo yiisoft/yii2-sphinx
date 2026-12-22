@@ -6,6 +6,8 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yii\sphinx;
 
 use yii\base\InvalidCallException;
@@ -89,7 +91,7 @@ class ActiveQuery extends Query implements ActiveQueryInterface
     /**
      * @event Event an event that is triggered when the query is initialized via [[init()]].
      */
-    public const EVENT_INIT = 'init';
+    public const string EVENT_INIT = 'init';
 
     /**
      * @var string the SQL statement to be executed for retrieving AR records.
@@ -100,8 +102,8 @@ class ActiveQuery extends Query implements ActiveQueryInterface
 
     /**
      * Constructor.
-     * @param array $modelClass the model class associated with this query
-     * @param array $config configurations to be applied to the newly created query object
+     * @param class-string<ActiveRecord> $modelClass the model class associated with this query
+     * @param array<mixed> $config configurations to be applied to the newly created query object
      */
     public function __construct($modelClass, $config = [])
     {
@@ -115,7 +117,8 @@ class ActiveQuery extends Query implements ActiveQueryInterface
      * an [[EVENT_INIT]] event. If you override this method, make sure you call the parent implementation at the end
      * to ensure triggering of the event.
      */
-    public function init()
+    #[\Override]
+    public function init(): void
     {
         parent::init();
         $this->trigger(self::EVENT_INIT);
@@ -153,8 +156,9 @@ class ActiveQuery extends Query implements ActiveQueryInterface
      * Executes query and returns all results as an array.
      * @param Connection $db the DB connection used to create the DB command.
      * If null, the DB connection returned by [[modelClass]] will be used.
-     * @return array the query results. If the query results in nothing, an empty array will be returned.
+     * @return array<mixed> the query results. If the query results in nothing, an empty array will be returned.
      */
+    #[\Override]
     public function all($db = null)
     {
         return parent::all($db);
@@ -164,10 +168,11 @@ class ActiveQuery extends Query implements ActiveQueryInterface
      * Executes query and returns a single row of result.
      * @param Connection $db the DB connection used to create the DB command.
      * If null, the DB connection returned by [[modelClass]] will be used.
-     * @return ActiveRecord|array|null a single row of query result. Depending on the setting of [[asArray]],
+     * @return ActiveRecord|array<mixed>|null a single row of query result. Depending on the setting of [[asArray]],
      * the query result may be either an array or an ActiveRecord object. Null will be returned
      * if the query results in nothing.
      */
+    #[\Override]
     public function one($db = null)
     {
         $row = parent::one($db);
@@ -181,7 +186,10 @@ class ActiveQuery extends Query implements ActiveQueryInterface
 
     /**
      * {@inheritdoc}
+     * @param array<mixed> $rows
+     * @return array<mixed>
      */
+    #[\Override]
     public function populate($rows)
     {
         if (empty($rows)) {
@@ -208,6 +216,7 @@ class ActiveQuery extends Query implements ActiveQueryInterface
      * If null, the DB connection returned by [[modelClass]] will be used.
      * @return Command the created DB command instance.
      */
+    #[\Override]
     public function createCommand($db = null)
     {
         if ($this->primaryModel !== null) {
@@ -218,7 +227,7 @@ class ActiveQuery extends Query implements ActiveQueryInterface
                 $this->filterByModels($viaModels);
             } elseif (is_array($this->via)) {
                 // via relation
-                /* @var $viaQuery ActiveQuery */
+                /** @var ActiveQuery $viaQuery */
                 list($viaName, $viaQuery) = $this->via;
                 if ($viaQuery->multiple) {
                     $viaModels = $viaQuery->all();
@@ -250,6 +259,7 @@ class ActiveQuery extends Query implements ActiveQueryInterface
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     protected function defaultConnection()
     {
         $modelClass = $this->modelClass;
@@ -261,7 +271,7 @@ class ActiveQuery extends Query implements ActiveQueryInterface
      * Fetches the source for the snippets using [[ActiveRecord::getSnippetSource()]] method.
      * @param ActiveRecord[] $models raw query result rows.
      * @throws \yii\base\InvalidCallException if [[asArray]] enabled.
-     * @return array snippet source strings
+     * @return array<mixed> snippet source strings
      */
     protected function fetchSnippetSourceFromModels($models)
     {
@@ -279,11 +289,12 @@ class ActiveQuery extends Query implements ActiveQueryInterface
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     protected function callSnippets(array $source)
     {
         $from = $this->from;
         if ($from === null) {
-            /* @var $modelClass ActiveRecord */
+            /** @var class-string<ActiveRecord> $modelClass */
             $modelClass = $this->modelClass;
             $tableName = $modelClass::indexName();
             $from = [$tableName];

@@ -6,18 +6,20 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yiiunit\extensions\sphinx;
 
+use PHPUnit\Framework\Attributes\Group;
 use yiiunit\extensions\sphinx\data\ar\ActiveRecord;
 use yiiunit\extensions\sphinx\data\ar\ActiveRecordDb;
 use yiiunit\extensions\sphinx\data\ar\ArticleIndex;
 use yiiunit\extensions\sphinx\data\ar\ArticleDb;
 
-/**
- * @group sphinx
- */
+#[Group('sphinx')]
 class ActiveRelationTest extends TestCase
 {
+    #[\Override]
     protected function setUp(): void
     {
         parent::setUp();
@@ -29,12 +31,12 @@ class ActiveRelationTest extends TestCase
 
     public function testFindLazy(): void
     {
-        /* @var $article ArticleDb */
         $article = ArticleDb::findOne(['id' => 2]);
+        $this->assertNotNull($article);
         $this->assertFalse($article->isRelationPopulated('index'));
         $index = $article->index;
         $this->assertTrue($article->isRelationPopulated('index'));
-        $this->assertTrue($index instanceof ArticleIndex);
+        $this->assertInstanceOf(ArticleIndex::class, $index);
         $this->assertEquals(1, count($article->relatedRecords));
         $this->assertEquals($article->id, $index->id);
     }
@@ -45,8 +47,8 @@ class ActiveRelationTest extends TestCase
         $this->assertEquals(1002, count($articles));
         $this->assertTrue($articles[0]->isRelationPopulated('index'));
         $this->assertTrue($articles[1]->isRelationPopulated('index'));
-        $this->assertTrue($articles[0]->index instanceof ArticleIndex);
-        $this->assertTrue($articles[1]->index instanceof ArticleIndex);
+        $this->assertInstanceOf(ArticleIndex::class, $articles[0]->index);
+        $this->assertInstanceOf(ArticleIndex::class, $articles[1]->index);
     }
 
     /**
@@ -55,6 +57,7 @@ class ActiveRelationTest extends TestCase
     public function testFindCompositeLink(): void
     {
         $articles = ArticleIndex::find()->with('sourceCompositeLink')->all();
+        $this->assertContainsOnlyInstancesOf(ArticleIndex::class, $articles);
         $this->assertEquals(20, count($articles));
         $this->assertTrue($articles[0]->isRelationPopulated('sourceCompositeLink'));
         $this->assertNotEmpty($articles[0]->sourceCompositeLink);

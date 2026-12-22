@@ -6,6 +6,8 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yiiunit\extensions\sphinx;
 
 use yii\db\BatchQueryResult;
@@ -16,6 +18,7 @@ use yiiunit\extensions\sphinx\data\ar\ArticleIndex;
 
 class BatchQueryResultTest extends TestCase
 {
+    #[\Override]
     public function setUp(): void
     {
         parent::setUp();
@@ -32,7 +35,7 @@ class BatchQueryResultTest extends TestCase
             ->from('yii2_test_article_index')
             ->orderBy('id');
         $result = $query->batch(2, $db);
-        $this->assertInstanceOf(BatchQueryResult::class, $result);
+        $this->assertSame(BatchQueryResult::class, $result::class);
         $this->assertEquals(2, $result->batchSize);
         $this->assertSame($result->query, $query);
 
@@ -151,7 +154,7 @@ class BatchQueryResultTest extends TestCase
         foreach ($query->batch(2, $db) as $models) {
             $allModels = array_merge($allModels, $models);
             foreach ($models as $model) {
-                /* @var $model ArticleIndex */
+                /** @var ArticleIndex $model */
                 $this->assertTrue($model->isRelationPopulated('tags'));
             }
         }

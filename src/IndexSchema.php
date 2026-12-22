@@ -6,6 +6,8 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yii\sphinx;
 
 use yii\base\BaseObject;
@@ -13,7 +15,7 @@ use yii\base\BaseObject;
 /**
  * IndexSchema represents the metadata of a Sphinx index.
  *
- * @property-read array $columnNames List of column names.
+ * @property-read array<mixed> $columnNames List of column names.
  * @property-write bool $isRuntime Whether this index is a real-time index.
  *
  * @author Paul Klimov <klimov.paul@gmail.com>
@@ -47,7 +49,7 @@ class IndexSchema extends BaseObject
      * Gets the named column metadata.
      * This is a convenient method for retrieving a named column even if it does not exist.
      * @param string $name column name
-     * @return ColumnSchema metadata of the named column. Null if the named column does not exist.
+     * @return ColumnSchema|null metadata of the named column. Null if the named column does not exist.
      */
     public function getColumn($name)
     {
@@ -56,7 +58,7 @@ class IndexSchema extends BaseObject
 
     /**
      * Returns the names of all columns in this table.
-     * @return array list of column names
+     * @return array<mixed> list of column names
      */
     public function getColumnNames()
     {
@@ -80,7 +82,7 @@ class IndexSchema extends BaseObject
      * @param bool $isRuntime whether this index is a real-time index.
      * @since 2.0.9
      */
-    public function setIsRuntime($isRuntime)
+    public function setIsRuntime($isRuntime): void
     {
         $this->isRt = $isRuntime;
     }

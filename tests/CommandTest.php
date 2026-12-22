@@ -6,15 +6,18 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yiiunit\extensions\sphinx;
 
+use PHPUnit\Framework\Attributes\Depends;
+use PHPUnit\Framework\Attributes\Group;
 use yii\db\DataReader;
 
-/**
- * @group sphinx
- */
+#[Group('sphinx')]
 class CommandTest extends TestCase
 {
+    #[\Override]
     protected function tearDown(): void
     {
         $this->truncateIndex('yii2_test_rt_index');
@@ -95,7 +98,7 @@ class CommandTest extends TestCase
         // query
         $sql = 'SELECT * FROM yii2_test_item_index';
         $reader = $db->createCommand($sql)->query();
-        $this->assertTrue($reader instanceof DataReader);
+        $this->assertSame(DataReader::class, $reader::class);
 
         // queryAll
         $rows = $db->createCommand('SELECT * FROM yii2_test_item_index')->queryAll();
@@ -110,6 +113,7 @@ class CommandTest extends TestCase
         // queryOne
         $sql = 'SELECT * FROM yii2_test_item_index ORDER BY id ASC';
         $row = $db->createCommand($sql)->queryOne();
+        $this->assertIsArray($row);
         $this->assertEquals(1, $row['id']);
         $this->assertEquals(1, $row['category_id']);
 
@@ -117,6 +121,7 @@ class CommandTest extends TestCase
         $command = $db->createCommand($sql);
         $command->prepare();
         $row = $command->queryOne();
+        $this->assertIsArray($row);
         $this->assertEquals(1, $row['id']);
         $this->assertEquals(1, $row['category_id']);
 
@@ -149,9 +154,7 @@ class CommandTest extends TestCase
         $command->query();
     }
 
-    /**
-     * @depends testQuery
-     */
+    #[Depends('testQuery')]
     public function testInsert(): void
     {
         $db = $this->getConnection();
@@ -169,9 +172,7 @@ class CommandTest extends TestCase
         $this->assertEquals(1, count($rows), 'No row inserted!');
     }
 
-    /**
-     * @depends testInsert
-     */
+    #[Depends('testInsert')]
     public function testBatchInsert(): void
     {
         $db = $this->getConnection();
@@ -208,9 +209,7 @@ class CommandTest extends TestCase
         $this->assertEquals(2, count($rows), 'No rows inserted!');
     }
 
-    /**
-     * @depends testInsert
-     */
+    #[Depends('testInsert')]
     public function testReplace(): void
     {
         $db = $this->getConnection();
@@ -239,9 +238,7 @@ class CommandTest extends TestCase
         $this->assertEquals($newTypeId, $row['type_id'], 'Unable to update attribute value!');
     }
 
-    /**
-     * @depends testReplace
-     */
+    #[Depends('testReplace')]
     public function testBatchReplace(): void
     {
         $db = $this->getConnection();
@@ -287,9 +284,7 @@ class CommandTest extends TestCase
         $this->assertEquals($newTypeId, $row['type_id'], 'Unable to update attribute value!');
     }
 
-    /**
-     * @depends testInsert
-     */
+    #[Depends('testInsert')]
     public function testUpdate(): void
     {
         $db = $this->getConnection();
@@ -316,9 +311,7 @@ class CommandTest extends TestCase
         $this->assertEquals($newTypeId, $row['type_id'], 'Unable to update attribute value!');
     }
 
-    /**
-     * @depends testUpdate
-     */
+    #[Depends('testUpdate')]
     public function testUpdateWithOptions(): void
     {
         $db = $this->getConnection();
@@ -346,9 +339,7 @@ class CommandTest extends TestCase
         $this->assertEquals(1, $command->execute(), 'Unable to execute update!');
     }
 
-    /**
-     * @depends testInsert
-     */
+    #[Depends('testInsert')]
     public function testDelete(): void
     {
         $db = $this->getConnection();
@@ -367,9 +358,7 @@ class CommandTest extends TestCase
         $this->assertEquals(0, count($rows), 'Unable to delete record!');
     }
 
-    /**
-     * @depends testQuery
-     */
+    #[Depends('testQuery')]
     public function testCallSnippets(): void
     {
         $db = $this->getConnection();
@@ -390,12 +379,11 @@ class CommandTest extends TestCase
             'limit' => 20,
         ];
         $snippet = $db->createCommand()->callSnippets('yii2_test_item_index', $source, $query, $options)->queryScalar();
+        $this->assertIsString($snippet);
         $this->assertStringContainsString($options['before_match'] . $query . $options['after_match'], $snippet, 'Unable to apply options!');
     }
 
-    /**
-     * @depends testQuery
-     */
+    #[Depends('testQuery')]
     public function testCallKeywords(): void
     {
         $db = $this->getConnection();
@@ -415,10 +403,9 @@ class CommandTest extends TestCase
 
     /**
      * @see https://github.com/yiisoft/yii2-sphinx/issues/29
-     *
-     * @depends testInsert
-     * @depends testBatchInsert
      */
+    #[Depends('testInsert')]
+    #[Depends('testBatchInsert')]
     public function testInsertNullValue(): void
     {
         $db = $this->getConnection();
@@ -468,10 +455,10 @@ class CommandTest extends TestCase
     }
 
     /**
-     * @depends testQuery
      *
      * @see https://github.com/yiisoft/yii2-sphinx/issues/8
      */
+    #[Depends('testQuery')]
     public function testFloatParams(): void
     {
         $db = $this->getConnection();
@@ -490,10 +477,10 @@ class CommandTest extends TestCase
     }
 
     /**
-     * @depends testFloatParams
      *
      * @see https://github.com/yiisoft/yii2-sphinx/issues/87
      */
+    #[Depends('testFloatParams')]
     public function testGetRawSql(): void
     {
         $db = $this->getConnection();

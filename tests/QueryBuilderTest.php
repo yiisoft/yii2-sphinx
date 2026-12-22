@@ -6,8 +6,11 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yiiunit\extensions\sphinx;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use yii\db\Expression;
 use yii\sphinx\Query;
 use yii\sphinx\QueryBuilder;
@@ -17,15 +20,15 @@ class QueryBuilderTest extends TestCase
     /**
      * @return QueryBuilder query builder instance.
      */
-    protected function createQueryBuilder()
+    protected function createQueryBuilder(): QueryBuilder
     {
         return new QueryBuilder($this->getConnection());
     }
 
     /**
-     * @return array test data.
+     * @return array<mixed> test data.
      */
-    public function dataProviderBuildCondition(): array
+    public static function dataProviderBuildCondition(): array
     {
         $conditions = [
             // empty values
@@ -110,13 +113,12 @@ class QueryBuilderTest extends TestCase
     }
 
     /**
-     * @dataProvider dataProviderBuildCondition
-     *
-     * @param array $condition
+     * @param array<mixed>|string|Expression $condition
      * @param string $expected
-     * @param array $expectedParams
+     * @param array<mixed> $expectedParams
      */
-    public function testBuildCondition($condition, $expected, $expectedParams): void
+    #[DataProvider('dataProviderBuildCondition')]
+    public function testBuildCondition(array|string|Expression $condition, string $expected, array $expectedParams): void
     {
         $query = (new Query())->where($condition);
         list($sql, $params) = $this->createQueryBuilder()->build($query);

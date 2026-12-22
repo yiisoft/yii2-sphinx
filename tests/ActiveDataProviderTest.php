@@ -6,8 +6,12 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yiiunit\extensions\sphinx;
 
+use PHPUnit\Framework\Attributes\Depends;
+use PHPUnit\Framework\Attributes\Group;
 use yii\sphinx\ActiveDataProvider;
 use yii\sphinx\Query;
 use Yii;
@@ -15,11 +19,10 @@ use yii\web\Request;
 use yiiunit\extensions\sphinx\data\ar\ActiveRecord;
 use yiiunit\extensions\sphinx\data\ar\ArticleIndex;
 
-/**
- * @group sphinx
- */
+#[Group('sphinx')]
 class ActiveDataProviderTest extends TestCase
 {
+    #[\Override]
     protected function setUp(): void
     {
         parent::setUp();
@@ -58,8 +61,8 @@ class ActiveDataProviderTest extends TestCase
         ]);
         $models = $provider->getModels();
         $this->assertEquals(20, count($models));
-        $this->assertTrue($models[0] instanceof ArticleIndex);
-        $this->assertTrue($models[1] instanceof ArticleIndex);
+        $this->assertInstanceOf(ArticleIndex::class, $models[0]);
+        $this->assertInstanceOf(ArticleIndex::class, $models[1]);
         $this->assertEquals([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], $provider->getKeys());
 
         $provider = new ActiveDataProvider([
@@ -72,9 +75,7 @@ class ActiveDataProviderTest extends TestCase
         $this->assertEquals(1, count($models));
     }
 
-    /**
-     * @depends testQuery
-     */
+    #[Depends('testQuery')]
     public function testFacetQuery(): void
     {
         $query = new Query();
@@ -92,9 +93,7 @@ class ActiveDataProviderTest extends TestCase
         $this->assertEquals(10, count($provider->getFacet('author_id')));
     }
 
-    /**
-     * @depends testQuery
-     */
+    #[Depends('testQuery')]
     public function testTotalCountFromMeta(): void
     {
         $query = (new Query())
@@ -114,14 +113,15 @@ class ActiveDataProviderTest extends TestCase
     }
 
     /**
-     * @depends testTotalCountFromMeta
      *
      * @see https://github.com/yiisoft/yii2-sphinx/issues/11
      */
+    #[Depends('testTotalCountFromMeta')]
     public function testAutoAdjustPagination(): void
     {
         $request = new Request();
         $request->setQueryParams(['page' => 2]);
+        $this->assertNotNull(Yii::$app);
         Yii::$app->set('request', $request);
 
         $query = (new Query())
@@ -141,14 +141,15 @@ class ActiveDataProviderTest extends TestCase
     }
 
     /**
-     * @depends testAutoAdjustPagination
      *
      * @see https://github.com/yiisoft/yii2-sphinx/issues/12
      */
+    #[Depends('testAutoAdjustPagination')]
     public function testAutoAdjustMaxMatches(): void
     {
         $request = new Request();
         $request->setQueryParams(['page' => 99999]);
+        $this->assertNotNull(Yii::$app);
         Yii::$app->set('request', $request);
 
         $query = (new Query())

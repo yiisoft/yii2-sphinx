@@ -6,6 +6,8 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yii\sphinx;
 
 use yii\base\InvalidParamException;
@@ -27,7 +29,7 @@ class MatchBuilder extends BaseObject
     /**
      * The prefix for automatically generated query binding parameters.
      */
-    public const PARAM_PREFIX = ':mp';
+    public const string PARAM_PREFIX = ':mp';
 
     /**
      * @var Connection the Sphinx connection.
@@ -35,7 +37,7 @@ class MatchBuilder extends BaseObject
     public $db;
 
     /**
-     * @var array map of MATCH keywords to builder methods.
+     * @var array<mixed> map of MATCH keywords to builder methods.
      * These methods are used by [[buildMatch]] to build MATCH expression from array syntax.
      */
     protected $matchBuilders = [
@@ -50,7 +52,7 @@ class MatchBuilder extends BaseObject
         'ZONESPAN' => 'buildZoneMatch',
     ];
     /**
-     * @var array map of MATCH operators.
+     * @var array<mixed> map of MATCH operators.
      * These operators are used for replacement of verbose operators.
      */
     protected $matchOperators = [
@@ -64,7 +66,7 @@ class MatchBuilder extends BaseObject
     /**
      * Constructor.
      * @param Connection $connection the Sphinx connection.
-     * @param array $config name-value pairs that will be used to initialize the object properties
+     * @param array<mixed> $config name-value pairs that will be used to initialize the object properties
      */
     public function __construct($connection, $config = [])
     {
@@ -86,8 +88,8 @@ class MatchBuilder extends BaseObject
 
     /**
      * Create MATCH expression.
-     * @param string|array $match MATCH specification.
-     * @param array $params the expression parameters to be populated
+     * @param string|array<mixed>|Expression|null $match MATCH specification.
+     * @param array<mixed> $params the expression parameters to be populated
      * @return string the MATCH expression
      */
     public function buildMatch($match, &$params)
@@ -122,8 +124,8 @@ class MatchBuilder extends BaseObject
 
     /**
      * Creates a MATCH based on column-value pairs.
-     * @param array $match the match condition
-     * @param array $params the expression parameters to be populated
+     * @param array<mixed> $match the match condition
+     * @param array<mixed> $params the expression parameters to be populated
      * @return string the MATCH expression
      */
     public function buildHashMatch($match, &$params)
@@ -140,15 +142,15 @@ class MatchBuilder extends BaseObject
     /**
      * Connects two or more MATCH expressions with the `AND` or `OR` operator
      * @param string $operator the operator which is used for connecting the given operands
-     * @param array $operands the Match expressions to connect
-     * @param array $params the expression parameters to be populated
+     * @param array<mixed> $operands the Match expressions to connect
+     * @param array<mixed> $params the expression parameters to be populated
      * @return string the MATCH expression
      */
     public function buildAndMatch($operator, $operands, &$params)
     {
         $parts = [];
         foreach ($operands as $operand) {
-            if (is_array($operand) || is_object($operand)) {
+            if (is_array($operand) || $operand instanceof Expression) {
                 $operand = $this->buildMatch($operand, $params);
             }
 
@@ -167,8 +169,8 @@ class MatchBuilder extends BaseObject
     /**
      * Create MAYBE, SENTENCE or PARAGRAPH expressions.
      * @param string $operator the operator which is used for Create Match expressions
-     * @param array $operands the Match expressions
-     * @param array &$params the expression parameters to be populated
+     * @param array<mixed> $operands the Match expressions
+     * @param array<mixed> &$params the expression parameters to be populated
      * @return string the MATCH expression
      */
     public function buildMultipleMatch($operator, $operands, &$params)
@@ -191,8 +193,8 @@ class MatchBuilder extends BaseObject
     /**
      * Create MATCH expressions for zones.
      * @param string $operator the operator which is used for Create Match expressions
-     * @param array $operands the Match expressions
-     * @param array &$params the expression parameters to be populated
+     * @param array<mixed> $operands the Match expressions
+     * @param array<mixed> &$params the expression parameters to be populated
      * @return string the MATCH expression
      */
     public function buildZoneMatch($operator, $operands, &$params)
@@ -209,8 +211,8 @@ class MatchBuilder extends BaseObject
     /**
      * Create PROXIMITY expressions
      * @param string $operator the operator which is used for Create Match expressions
-     * @param array $operands the Match expressions
-     * @param array &$params the expression parameters to be populated
+     * @param array<mixed> $operands the Match expressions
+     * @param array<mixed> &$params the expression parameters to be populated
      * @return string the MATCH expression
      */
     public function buildProximityMatch($operator, $operands, &$params)
@@ -227,8 +229,8 @@ class MatchBuilder extends BaseObject
     /**
      * Create ignored MATCH expressions
      * @param string $operator the operator which is used for Create Match expressions
-     * @param array $operands the Match expressions
-     * @param array &$params the expression parameters to be populated
+     * @param array<mixed> $operands the Match expressions
+     * @param array<mixed> &$params the expression parameters to be populated
      * @return string the MATCH expression
      */
     public function buildIgnoreMatch($operator, $operands, &$params)
@@ -245,8 +247,8 @@ class MatchBuilder extends BaseObject
     /**
      * Creates an Match expressions like `"column" operator value`.
      * @param string $operator the operator to use. Anything could be used e.g. `>`, `<=`, etc.
-     * @param array $operands contains two column names.
-     * @param array $params the expression parameters to be populated
+     * @param array<mixed> $operands contains two column names.
+     * @param array<mixed> $params the expression parameters to be populated
      * @return string the MATCH expression
      * @throws InvalidParamException on invalid operands count.
      */
@@ -267,8 +269,8 @@ class MatchBuilder extends BaseObject
 
     /**
      * Create placeholder for expression of MATCH
-     * @param string|array|Expression $value
-     * @param array $params the expression parameters to be populated
+     * @param string|array<mixed>|Expression $value
+     * @param array<mixed> $params the expression parameters to be populated
      * @return string the MATCH expression
      */
     protected function buildMatchValue($value, &$params)
@@ -319,7 +321,7 @@ class MatchBuilder extends BaseObject
     /**
      * Returns the actual MATCH expression by inserting parameter values into the corresponding placeholders.
      * @param string $expression the expression string which is needed to prepare.
-     * @param array $params the binding parameters for inserting.
+     * @param array<mixed> $params the binding parameters for inserting.
      * @return string parsed expression.
      */
     protected function parseParams($expression, $params)
@@ -335,7 +337,7 @@ class MatchBuilder extends BaseObject
             // unable to use `str_replace()` because particular param name may be a substring of another param name
             $pattern = '/' . preg_quote($name, '/') . '\b/';
             $value = '"' . $this->db->escapeMatchValue($value) . '"';
-            $expression = preg_replace($pattern, $value, $expression, -1, $cnt);
+            $expression = preg_replace($pattern, $value, $expression, -1, $cnt) ?? throw new \RuntimeException(preg_last_error_msg());
         }
 
         return $expression;

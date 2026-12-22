@@ -1,5 +1,13 @@
 <?php
 
+/**
+ * @link https://www.yiiframework.com/
+ * @copyright Copyright (c) 2008 Yii Software LLC
+ * @license https://www.yiiframework.com/license/
+ */
+
+declare(strict_types=1);
+
 namespace yiiunit\extensions\sphinx\data\fixture;
 
 use yii\sphinx\ActiveFixture;
@@ -12,7 +20,8 @@ class RtIndexFixture extends ActiveFixture
     /**
      * {@inheritdoc}
      */
-    public function init()
+    #[\Override]
+    public function init(): void
     {
         $this->dataFile = __DIR__ . '/../fixtures/' . RtIndex::indexName() . '.php';
         parent::init();

@@ -6,6 +6,8 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yii\sphinx;
 
 use yii\base\NotSupportedException;
@@ -66,6 +68,7 @@ class Connection extends \yii\db\Connection
     /**
      * {@inheritdoc}
      */
+    /** @var array<string, class-string> */
     public $schemaMap = [
         'mysqli' => 'yii\sphinx\Schema',   // MySQL
         'mysql' => 'yii\sphinx\Schema',    // MySQL
@@ -83,7 +86,7 @@ class Connection extends \yii\db\Connection
      * Obtains the schema information for the named index.
      * @param string $name index name.
      * @param bool $refresh whether to reload the table schema even if it is found in the cache.
-     * @return IndexSchema index schema information. Null if the named index does not exist.
+     * @return IndexSchema|null index schema information. Null if the named index does not exist.
      */
     public function getIndexSchema($name, $refresh = false)
     {
@@ -108,6 +111,7 @@ class Connection extends \yii\db\Connection
      * @param string $name table name
      * @return string the properly quoted table name
      */
+    #[\Override]
     public function quoteTableName($name)
     {
         return $this->quoteIndexName($name);
@@ -116,9 +120,10 @@ class Connection extends \yii\db\Connection
     /**
      * Creates a command for execution.
      * @param string $sql the SQL statement to be executed
-     * @param array $params the parameters to be bound to the SQL statement
+     * @param array<mixed> $params the parameters to be bound to the SQL statement
      * @return Command the Sphinx command
      */
+    #[\Override]
     public function createCommand($sql = null, $params = [])
     {
         $command = new Command([
@@ -135,6 +140,7 @@ class Connection extends \yii\db\Connection
      * @return string the row ID of the last row inserted, or the last value retrieved from the sequence object
      * @throws \yii\base\NotSupportedException always.
      */
+    #[\Override]
     public function getLastInsertID($sequenceName = '')
     {
         throw new NotSupportedException('"' . __METHOD__ . '" is not supported.');

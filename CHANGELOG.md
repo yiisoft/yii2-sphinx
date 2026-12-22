@@ -4,6 +4,8 @@ Yii Framework 2 sphinx extension Change Log
 2.2.0 under development
 ------------------------
 
+- Enh #: Raise the minimum PHP version to 8.3, and fix PHPStan level 8 errors (@s1lver)
+- Enh #: Raise the minimum required Yii version from 2.0.54 to 2.0.56 (@s1lver)
 
 
 2.1.0 December 15, 2026

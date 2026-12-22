@@ -6,15 +6,18 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yiiunit\extensions\sphinx;
 
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Depends;
+use PHPUnit\Framework\Attributes\Group;
 use yii\db\Expression;
 use yii\sphinx\MatchExpression;
 use yii\sphinx\Query;
 
-/**
- * @group sphinx
- */
+#[Group('sphinx')]
 class QueryTest extends TestCase
 {
     public function testSelect(): void
@@ -48,6 +51,7 @@ class QueryTest extends TestCase
         $this->assertEquals($match, $query->match);
 
         $command = $query->createCommand($this->getConnection(false));
+        $this->assertNotNull($command->getSql());
         $this->assertStringContainsString('MATCH(', $command->getSql(), 'No MATCH operator present!');
         $this->assertContains($match, $command->params, 'No match query among params!');
     }
@@ -68,9 +72,7 @@ class QueryTest extends TestCase
         $this->assertEquals([':id' => 1, ':name' => 'something', ':age' => '30'], $query->params);
     }
 
-    /**
-     * @depends testWhere
-     */
+    #[Depends('testWhere')]
     public function testWhereExpression(): void
     {
         $query = new Query();
@@ -78,6 +80,7 @@ class QueryTest extends TestCase
         $query->where($expression);
 
         $command = $query->createCommand($this->getConnection(false));
+        $this->assertNotNull($command->getSql());
         $this->assertStringContainsString($expression->expression, $command->getSql());
         $this->assertEquals($expression->params, $command->params);
     }
@@ -227,6 +230,7 @@ class QueryTest extends TestCase
 
         $newMaxMatches = $options['max_matches'] + 10;
         $query->addOptions(['max_matches' => $newMaxMatches]);
+        $this->assertIsArray($query->options);
         $this->assertEquals($newMaxMatches, $query->options['max_matches']);
     }
 
@@ -248,9 +252,7 @@ class QueryTest extends TestCase
         $this->assertNotEmpty($rows);
     }
 
-    /**
-     * @depends testRun
-     */
+    #[Depends('testRun')]
     public function testSnippet(): void
     {
         $connection = $this->getConnection();
@@ -321,10 +323,10 @@ class QueryTest extends TestCase
     }
 
     /**
-     * @depends testRun
      *
      * @see https://github.com/yiisoft/yii2-sphinx/issues/9
      */
+    #[Depends('testRun')]
     public function testRunAndWhere(): void
     {
         $connection = $this->getConnection();
@@ -339,9 +341,7 @@ class QueryTest extends TestCase
         $this->assertCount(1, $rows);
     }
 
-    /**
-     * @depends testRun
-     */
+    #[Depends('testRun')]
     public function testWhereSpecialCharValue(): void
     {
         $connection = $this->getConnection();
@@ -355,9 +355,9 @@ class QueryTest extends TestCase
 
     /**
      * Data provider for [[testMatchSpecialCharValue()]]
-     * @return array test data
+     * @return array<mixed> test data
      */
-    public function dataProviderMatchSpecialCharValue(): array
+    public static function dataProviderMatchSpecialCharValue(): array
     {
         return [
             ["'"],
@@ -377,14 +377,13 @@ class QueryTest extends TestCase
     }
 
     /**
-     * @dataProvider dataProviderMatchSpecialCharValue
-     * @depends testRun
-     *
      * @param string $char char to be tested
      *
      * @see https://github.com/yiisoft/yii2/issues/3668
      */
-    public function testMatchSpecialCharValue($char): void
+    #[DataProvider('dataProviderMatchSpecialCharValue')]
+    #[Depends('testRun')]
+    public function testMatchSpecialCharValue(string $char): void
     {
         $connection = $this->getConnection();
 
@@ -392,12 +391,10 @@ class QueryTest extends TestCase
         $rows = $query->from('yii2_test_article_index')
             ->match('about' . $char)
             ->all($connection);
-        $this->assertTrue(is_array($rows)); // no query error
+        $this->assertLessThanOrEqual(20, count($rows)); // no query error
     }
 
-    /**
-     * @depends testMatchSpecialCharValue
-     */
+    #[Depends('testMatchSpecialCharValue')]
     public function testMatchComplex(): void
     {
         $connection = $this->getConnection();
@@ -409,9 +406,7 @@ class QueryTest extends TestCase
         $this->assertNotEmpty($rows);
     }
 
-    /**
-     * @depends testMatchComplex
-     */
+    #[Depends('testMatchComplex')]
     public function testMatchExpression(): void
     {
         $connection = $this->getConnection();
@@ -434,10 +429,10 @@ class QueryTest extends TestCase
     }
 
     /**
-     * @depends testRun
      *
      * @see https://github.com/yiisoft/yii2/issues/4375
      */
+    #[Depends('testRun')]
     public function testRunOnDistributedIndex(): void
     {
         $connection = $this->getConnection();
@@ -456,9 +451,7 @@ class QueryTest extends TestCase
         $this->assertNotEmpty($rows);
     }
 
-    /**
-     * @depends testRun
-     */
+    #[Depends('testRun')]
     public function testFacets(): void
     {
         $connection = $this->getConnection();
@@ -520,9 +513,7 @@ class QueryTest extends TestCase
         $this->assertNotEmpty($results['facets']['authorId'], 'Unable to fill up facet using `Expression` in select');
     }
 
-    /**
-     * @depends testRun
-     */
+    #[Depends('testRun')]
     public function testShowMeta(): void
     {
         $connection = $this->getConnection();
@@ -546,10 +537,8 @@ class QueryTest extends TestCase
         $this->assertArrayNotHasKey('time', $results['meta'], '"time" meta data present.');
     }
 
-    /**
-     * @depends testFacets
-     * @depends testShowMeta
-     */
+    #[Depends('testFacets')]
+    #[Depends('testShowMeta')]
     public function testShowMetaWithFacet(): void
     {
         $connection = $this->getConnection();
@@ -569,9 +558,8 @@ class QueryTest extends TestCase
 
     /**
      * @see https://github.com/yiisoft/yii2-sphinx/issues/31
-     *
-     * @depends testRun
      */
+    #[Depends('testRun')]
     public function testWhereEmptyIn(): void
     {
         $connection = $this->getConnection();
@@ -586,10 +574,9 @@ class QueryTest extends TestCase
 
     /**
      * @see https://github.com/yiisoft/yii2-sphinx/issues/43
-     *
-     * @depends testRun
-     * @depends testWithin
      */
+    #[Depends('testRun')]
+    #[Depends('testWithin')]
     public function testRunWithin(): void
     {
         $connection = $this->getConnection();
@@ -605,10 +592,9 @@ class QueryTest extends TestCase
 
     /**
      * @see https://github.com/yiisoft/yii2-sphinx/issues/26
-     *
-     * @depends testRun
-     * @depends testGroup
      */
+    #[Depends('testRun')]
+    #[Depends('testGroup')]
     public function testGroupLimit(): void
     {
         $connection = $this->getConnection();
@@ -624,10 +610,10 @@ class QueryTest extends TestCase
     }
 
     /**
-     * @depends testRun
      *
      * @see https://github.com/yiisoft/yii2-sphinx/issues/8
      */
+    #[Depends('testRun')]
     public function testFloatCondition(): void
     {
         $connection = $this->getConnection();
@@ -666,9 +652,7 @@ class QueryTest extends TestCase
         $this->assertCount(0, $rows);
     }
 
-    /**
-     * @depends testRun
-     */
+    #[Depends('testRun')]
     public function testColumn(): void
     {
         $db = $this->getConnection();
@@ -782,9 +766,8 @@ class QueryTest extends TestCase
 
     /**
      * @see https://github.com/yiisoft/yii2-sphinx/issues/71
-     *
-     * @depends testWhere
      */
+    #[Depends('testWhere')]
     public function testWhereCompare(): void
     {
         $db = $this->getConnection();
@@ -810,10 +793,9 @@ class QueryTest extends TestCase
 
     /**
      * @see https://github.com/yiisoft/yii2-sphinx/issues/69
-     *
-     * @depends testFilterWhere
-     * @depends testWhereCompare
      */
+    #[Depends('testFilterWhere')]
+    #[Depends('testWhereCompare')]
     public function testRunFilterWhere(): void
     {
         $db = $this->getConnection();
@@ -838,10 +820,10 @@ class QueryTest extends TestCase
     }
 
     /**
-     * @depends testRun
      *
      * @see https://github.com/yiisoft/yii2-sphinx/issues/82
      */
+    #[Depends('testRun')]
     public function testSelectExpression(): void
     {
         $connection = $this->getConnection();
@@ -851,6 +833,7 @@ class QueryTest extends TestCase
             ->from('yii2_test_article_index')
             ->limit(1)
             ->one($connection);
+        $this->assertIsArray($row);
         $this->assertNotEmpty($row['author']);
 
         $row = (new Query())
@@ -858,6 +841,7 @@ class QueryTest extends TestCase
             ->from('yii2_test_article_index')
             ->limit(1)
             ->one($connection);
+        $this->assertIsArray($row);
         $this->assertNotEmpty($row['author']);
     }
 }

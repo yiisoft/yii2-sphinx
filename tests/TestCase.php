@@ -6,6 +6,8 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yiiunit\extensions\sphinx;
 
 use yii\helpers\ArrayHelper;
@@ -14,14 +16,15 @@ use yii\sphinx\Connection;
 /**
  * Base class for the Sphinx test cases.
  */
-class TestCase extends \PHPUnit\Framework\TestCase
+abstract class TestCase extends \PHPUnit\Framework\TestCase
 {
-    public static $params;
+    /** @var array<string, mixed>|null */
+    public static ?array $params = null;
 
     /**
-     * @var array Sphinx connection configuration.
+     * @var array<mixed> Sphinx connection configuration.
      */
-    protected $sphinxConfig = [
+    protected array $sphinxConfig = [
         'dsn' => 'mysql:host=127.0.0.1;port=9306;',
         'username' => '',
         'password' => '',
@@ -29,11 +32,11 @@ class TestCase extends \PHPUnit\Framework\TestCase
     /**
      * @var Connection Sphinx connection instance.
      */
-    protected $sphinx;
+    protected ?Connection $sphinx = null;
     /**
-     * @var array Database connection configuration.
+     * @var array<mixed> Database connection configuration.
      */
-    protected $dbConfig = [
+    protected array $dbConfig = [
         'dsn' => 'mysql:host=127.0.0.1;',
         'username' => '',
         'password' => '',
@@ -41,8 +44,9 @@ class TestCase extends \PHPUnit\Framework\TestCase
     /**
      * @var \yii\db\Connection database connection instance.
      */
-    protected $db;
+    protected ?\yii\db\Connection $db = null;
 
+    #[\Override]
     protected function setUp(): void
     {
         parent::setUp();
@@ -62,12 +66,13 @@ class TestCase extends \PHPUnit\Framework\TestCase
         $this->mockApplication();
     }
 
+    #[\Override]
     protected function tearDown(): void
     {
-        if ($this->sphinx) {
-            $this->sphinx->close();
-        }
+        $this->sphinx?->close();
+        $this->db?->close();
         $this->destroyApplication();
+        parent::tearDown();
     }
 
     /**
@@ -76,22 +81,20 @@ class TestCase extends \PHPUnit\Framework\TestCase
      * @param  mixed $default default value to use when param is not set.
      * @return mixed  the value of the configuration param
      */
-    public static function getParam($name, $default = null)
+    public static function getParam(string $name, mixed $default = null): mixed
     {
-        if (static::$params === null) {
-            static::$params = require(__DIR__ . '/data/config.php');
-        }
+        static::$params ??= require __DIR__ . '/data/config.php';
 
-        return isset(static::$params[$name]) ? static::$params[$name] : $default;
+        return static::$params[$name] ?? $default;
     }
 
     /**
      * Populates Yii::$app with a new application
      * The application will be destroyed on tearDown() automatically.
-     * @param array $config The application configuration, if needed
+     * @param array<mixed> $config The application configuration, if needed
      * @param string $appClass name of the application class to create
      */
-    protected function mockApplication($config = [], $appClass = '\yii\console\Application')
+    protected function mockApplication(array $config = [], string $appClass = '\yii\console\Application'): void
     {
         new $appClass(ArrayHelper::merge([
             'id' => 'testapp',
@@ -100,7 +103,7 @@ class TestCase extends \PHPUnit\Framework\TestCase
         ], $config));
     }
 
-    protected function getVendorPath()
+    protected function getVendorPath(): string
     {
         $vendor = dirname(dirname(__DIR__)) . '/vendor';
         if (!is_dir($vendor)) {
@@ -112,7 +115,7 @@ class TestCase extends \PHPUnit\Framework\TestCase
     /**
      * Destroys application in Yii::$app by setting it to null.
      */
-    protected function destroyApplication()
+    protected function destroyApplication(): void
     {
         \Yii::$app = null;
     }
@@ -122,7 +125,7 @@ class TestCase extends \PHPUnit\Framework\TestCase
      * @param bool $open whether to open test database
      * @return \yii\sphinx\Connection
      */
-    public function getConnection($reset = false, $open = true)
+    public function getConnection(bool $reset = false, bool $open = true): Connection
     {
         if (!$reset && $this->sphinx) {
             return $this->sphinx;
@@ -148,7 +151,7 @@ class TestCase extends \PHPUnit\Framework\TestCase
      * Truncates the runtime index.
      * @param string $indexName index name.
      */
-    protected function truncateIndex($indexName)
+    protected function truncateIndex(string $indexName): void
     {
         if ($this->sphinx) {
             $this->sphinx->createCommand('TRUNCATE RTINDEX ' . $indexName)->execute();
@@ -160,7 +163,7 @@ class TestCase extends \PHPUnit\Framework\TestCase
      * @param bool $open whether to open and populate test database
      * @return \yii\db\Connection
      */
-    public function getDbConnection($reset = true, $open = true)
+    public function getDbConnection(bool $reset = true, bool $open = true): \yii\db\Connection
     {
         if (!$reset && $this->db) {
             return $this->db;
@@ -177,7 +180,10 @@ class TestCase extends \PHPUnit\Framework\TestCase
         if ($open) {
             $db->open();
             if (!empty($this->dbConfig['fixture'])) {
-                $lines = explode(';', file_get_contents($this->dbConfig['fixture']));
+                $fixture = file_get_contents($this->dbConfig['fixture']);
+                $this->assertIsString($fixture);
+                $this->assertNotNull($db->pdo);
+                $lines = explode(';', $fixture);
                 foreach ($lines as $line) {
                     if (trim($line) !== '') {
                         $db->pdo->exec($line);

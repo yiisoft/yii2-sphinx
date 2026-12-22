@@ -6,6 +6,8 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yii\sphinx;
 
 use yii\base\InvalidCallException;
@@ -57,8 +59,8 @@ use yii\base\InvalidConfigException;
  * option automatically based on those values. However, if [[Query::showMeta]] is set, such adjustment is not performed
  * as it will break total count calculation, so you'll have to deal with 'max_matches' bounds on your own.
  *
- * @property array $facets Query facet results.
- * @property array $meta Search query meta info.
+ * @property array<mixed> $facets Query facet results.
+ * @property array<mixed> $meta Search query meta info.
  *
  * @author Paul Klimov <klimov.paul@gmail.com>
  * @since 2.0.4
@@ -66,58 +68,58 @@ use yii\base\InvalidConfigException;
 class ActiveDataProvider extends \yii\data\ActiveDataProvider
 {
     /**
-     * @var array search query meta info in format: name => value.
+     * @var array<mixed>|null search query meta info in format: name => value.
      */
-    private $_meta;
+    private ?array $_meta = null;
     /**
-     * @var array query facet results.
+     * @var array<mixed>|null query facet results.
      */
-    private $_facets;
+    private ?array $_facets = null;
 
 
     /**
-     * @param array $facets query facet results.
+     * @param array<mixed> $facets query facet results.
      */
-    public function setFacets($facets)
+    public function setFacets($facets): void
     {
         $this->_facets = $facets;
     }
 
     /**
-     * @return array query facet results.
+     * @return array<mixed> query facet results.
      */
     public function getFacets()
     {
         if (!is_array($this->_facets)) {
             $this->prepare();
         }
-        return $this->_facets;
+        return $this->_facets ?? [];
     }
 
     /**
-     * @param array $meta search query meta info
+     * @param array<mixed> $meta search query meta info
      */
-    public function setMeta($meta)
+    public function setMeta($meta): void
     {
         $this->_meta = $meta;
     }
 
     /**
-     * @return array search query meta info
+     * @return array<mixed> search query meta info
      */
     public function getMeta()
     {
         if (!is_array($this->_meta)) {
             $this->prepare();
         }
-        return $this->_meta;
+        return $this->_meta ?? [];
     }
 
     /**
      * Returns results of the specified facet.
      * @param string $name facet name
      * @throws InvalidCallException if requested facet does not present in results.
-     * @return array facet results.
+     * @return array<mixed> facet results.
      */
     public function getFacet($name)
     {
@@ -130,7 +132,9 @@ class ActiveDataProvider extends \yii\data\ActiveDataProvider
 
     /**
      * {@inheritdoc}
+     * @return array<mixed>
      */
+    #[\Override]
     protected function prepareModels()
     {
         if (!$this->query instanceof Query) {
@@ -153,11 +157,11 @@ class ActiveDataProvider extends \yii\data\ActiveDataProvider
                 $query->limit($pagination->getLimit())->offset($pagination->getOffset());
             }
         }
-        if (($sort = $this->getSort()) !== false) {
+        if (($sort = $this->getSort()) instanceof \yii\data\Sort) {
             $query->addOrderBy($sort->getOrders());
         }
 
-        $results = $query->search($this->db);
+        $results = $query->search($this->getSphinxConnection());
         $this->setMeta($results['meta']);
         $this->setFacets($results['facets']);
 
@@ -171,6 +175,7 @@ class ActiveDataProvider extends \yii\data\ActiveDataProvider
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     protected function prepareTotalCount()
     {
         if (!$this->query instanceof Query) {
@@ -190,6 +195,11 @@ class ActiveDataProvider extends \yii\data\ActiveDataProvider
         }
 
         $query = clone $this->query;
-        return (int) $query->limit(-1)->offset(-1)->orderBy([])->facets([])->showMeta(false)->count('*', $this->db);
+        return (int) $query->limit(-1)->offset(-1)->orderBy([])->facets([])->showMeta(false)->count('*', $this->getSphinxConnection());
+    }
+
+    private function getSphinxConnection(): ?Connection
+    {
+        return $this->db === null ? null : \yii\di\Instance::ensure($this->db, Connection::class);
     }
 }
