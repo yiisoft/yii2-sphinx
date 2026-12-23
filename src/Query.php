@@ -71,7 +71,7 @@ class Query extends \yii\db\Query
      */
     public $options;
     /**
-     * @var callable PHP callback, which should be used to fetch source data for the snippets.
+     * @var callable|null PHP callback, which should be used to fetch source data for the snippets.
      * Such callback will receive array of query result rows as an argument and must return the
      * array of snippet source strings in the order, which match one of incoming rows.
      * For example:
@@ -225,6 +225,19 @@ class Query extends \yii\db\Query
         }
 
         return $row;
+    }
+
+    /**
+     * Sphinx does not support SELECT EXISTS. Fetch at most one matching row.
+     * @param Connection|null $db
+     */
+    #[\Override]
+    public function exists($db = null): bool
+    {
+        if ($this->emulateExecution || $this->limit === 0) {
+            return false;
+        }
+        return (clone $this)->limit(1)->createCommand($db)->queryOne() !== false;
     }
 
     /**
@@ -587,27 +600,40 @@ class Query extends \yii\db\Query
             return null;
         }
 
-        $select = $this->select;
-        $limit = $this->limit;
-        $offset = $this->offset;
-
-        $this->select = [$selectExpression];
-        $this->limit = null;
-        $this->offset = null;
-        $command = $this->createCommand($db);
-
-        $this->select = $select;
-        $this->limit = $limit;
-        $this->offset = $offset;
-
-        if (empty($this->groupBy) && empty($this->union) && !$this->distinct) {
-            return $command->queryScalar();
+        if ($this->distinct || !empty($this->union)) {
+            throw new NotSupportedException('Sphinx does not support scalar aggregates over DISTINCT or UNION queries.');
         }
 
-        return (new Query())->select([$selectExpression])
-            ->from(['c' => $this])
-            ->createCommand($command->db)
-            ->queryScalar();
+        $query = clone $this;
+        if (!empty($this->groupBy)) {
+            if ($selectExpression !== 'COUNT(*)') {
+                throw new NotSupportedException('Sphinx only supports SELECT * outside a grouped subquery.');
+            }
+            // total_found counts groups before HAVING. Use it as an upper bound
+            // and count the filtered rows without hydrating ActiveRecord models.
+            $query->limit(1)->offset(0)->facets([])->showMeta(true);
+            $reader = $query->createCommand($db)->query();
+            $reader->nextResult();
+            $meta = array_column($reader->readAll(), 'Value', 'Variable_name');
+            $reader->close();
+            $groups = (int) $meta['total_found'];
+            if (empty($query->having) || $groups === 0) {
+                return $groups;
+            }
+            $query->showMeta(false)->limit($groups)->addOptions(['max_matches' => $groups]);
+            $reader = $query->createCommand($db)->query();
+            $count = 0;
+            while ($reader->read() !== false) {
+                ++$count;
+            }
+            $reader->close();
+            return $count;
+        }
+
+        $query->select = [$selectExpression];
+        $query->limit = null;
+        $query->offset = null;
+        return $query->createCommand($db)->queryScalar();
     }
 
     /**

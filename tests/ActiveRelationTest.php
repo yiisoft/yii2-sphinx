@@ -64,4 +64,45 @@ class ActiveRelationTest extends TestCase
         $this->assertTrue($articles[1]->isRelationPopulated('sourceCompositeLink'));
         $this->assertNotEmpty($articles[1]->sourceCompositeLink);
     }
+
+    public function testRelatedArticlesViaSource(): void
+    {
+        $article = ArticleIndex::findOne(2);
+        $this->assertInstanceOf(ArticleIndex::class, $article);
+        $related = ArticleIndex::find();
+        $related->primaryModel = $article;
+        $related->link = ['author_id' => 'author_id'];
+        $related->via('source');
+        $rows = $related->all();
+        $this->assertTrue($article->isRelationPopulated('source'));
+        $this->assertContains(2, array_column($rows, 'id'));
+        $this->assertEquals([2], array_values(array_unique(array_column($rows, 'author_id'))));
+    }
+
+    public function testArticlesViaTags(): void
+    {
+        $article = ArticleIndex::findOne(2);
+        $this->assertInstanceOf(ArticleIndex::class, $article);
+        $related = ArticleIndex::find();
+        $related->primaryModel = $article;
+        $related->link = ['tag' => 'id'];
+        $related->via('tags');
+        $this->assertEqualsCanonicalizing([1, 2], $related->select('id')->column());
+        $this->assertTrue($article->isRelationPopulated('tags'));
+        $this->assertCount(2, $article->tags);
+    }
+
+    public function testArticlesViaJunctionIndex(): void
+    {
+        $article = ArticleIndex::findOne(2);
+        $this->assertInstanceOf(ArticleIndex::class, $article);
+        $junction = ArticleIndex::find();
+        $junction->link = ['id' => 'id'];
+        $junction->select('author_id');
+        $related = ArticleIndex::find();
+        $related->primaryModel = $article;
+        $related->link = ['author_id' => 'author_id'];
+        $related->via = $junction;
+        $this->assertEquals([2], array_values(array_unique($related->select('author_id')->column())));
+    }
 }

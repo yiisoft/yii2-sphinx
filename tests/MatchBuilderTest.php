@@ -207,4 +207,39 @@ class MatchBuilderTest extends TestCase
             ]);
         $this->assertEquals('ZONESPAN: (name)', $builder->build($match));
     }
+
+    public function testNestedExpressionsAndNumberedParameters(): void
+    {
+        $builder = $this->createMatchBuilder();
+        $match = new MatchExpression(['and', new Expression(':0'), ['*' => [new Expression(':1'), 'fox']]], ['dogs']);
+        $match->addParams(['cats']);
+        $this->assertSame('("dogs") (@* "cats" | "fox")', $builder->build($match));
+    }
+
+    public function testEmptyOperands(): void
+    {
+        $builder = $this->createMatchBuilder();
+        $this->assertSame('', $builder->build(new MatchExpression(['or', [], ''])));
+        $this->assertSame(' ""', $builder->build(new MatchExpression(['' => ''])));
+    }
+
+    /** @return array<string,array{string}> */
+    public static function incompleteOperators(): array
+    {
+        return [
+            'multiple' => ['MAYBE'],
+            'zone' => ['ZONE'],
+            'proximity' => ['PROXIMITY'],
+            'ignore' => ['IGNORE'],
+            'simple' => ['='],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('incompleteOperators')]
+    public function testIncompleteOperator(string $operator): void
+    {
+        $this->expectException(\yii\base\InvalidParamException::class);
+        $this->expectExceptionMessage("Operator '$operator'");
+        $this->createMatchBuilder()->build(new MatchExpression([$operator]));
+    }
 }

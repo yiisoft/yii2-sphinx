@@ -303,7 +303,8 @@ class Schema extends BaseObject
         if ($this->db->enableSchemaCache && $cache instanceof Cache) {
             TagDependency::invalidate($cache, $this->getCacheTag());
         }
-        $this->_indexNames = [];
+        $this->_indexNames = null;
+        $this->_indexTypes = null;
         $this->_indexes = [];
     }
 

@@ -936,6 +936,10 @@ class QueryBuilder extends BaseObject
             $column = reset($column);
         }
 
+        if ($column === '') {
+            throw new Exception("Operator '$operator' requires column being specified.");
+        }
+
         $sqlValues = [];
         foreach ($values as $i => $value) {
             if (is_array($value)) {
@@ -950,10 +954,6 @@ class QueryBuilder extends BaseObject
 
         if ($sqlValues === []) {
             if ($operator === 'IN') {
-                if (empty($column)) {
-                    throw new Exception("Operator '$operator' requires column being specified.");
-                }
-                $column = $this->db->quoteColumnName($column);
                 return "({$column} = 0 AND {$column} = 1)";
             }
             return '';

@@ -331,7 +331,12 @@ class Generator extends \yii\gii\Generator
         }
         $indexNames = [];
         if (strpos($this->indexName, '*') !== false) {
-            $indexNames = $db->getSchema()->getIndexNames();
+            $prefix = substr($this->indexName, 0, -1);
+            foreach ($db->getSchema()->getIndexNames() as $name) {
+                if (str_starts_with($name, $prefix)) {
+                    $indexNames[] = $name;
+                }
+            }
         } elseif (($index = $db->getIndexSchema($this->indexName, true)) !== null) {
             $indexNames[] = $this->indexName;
             $this->_classNames[$this->indexName] = $this->modelClass;
@@ -378,8 +383,11 @@ class Generator extends \yii\gii\Generator
 
         $db = $this->getDbConnection();
         $patterns = [];
-        $patterns[] = "/^{$db?->tablePrefix}(.*?)$/";
-        $patterns[] = "/^(.*?){$db?->tablePrefix}$/";
+        if (!empty($db->tablePrefix)) {
+            $prefix = preg_quote($db->tablePrefix, '/');
+            $patterns[] = "/^{$prefix}(.*?)$/";
+            $patterns[] = "/^(.*?){$prefix}$/";
+        }
         if (strpos($this->indexName, '*') !== false) {
             $pattern = $this->indexName;
             if (($pos = strrpos($pattern, '.')) !== false) {

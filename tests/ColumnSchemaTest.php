@@ -24,6 +24,10 @@ class ColumnSchemaTest extends TestCase
     public static function dataProviderTypeCast(): array
     {
         return [
+            ['integer', 'integer', '', null],
+            ['boolean', 'boolean', '0', false],
+            ['boolean', 'boolean', '1', true],
+            ['json', 'array', '{"id":1}', '{"id":1}'],
             [
                 'integer',
                 'integer',
@@ -51,6 +55,6 @@ class ColumnSchemaTest extends TestCase
         $columnSchema = new ColumnSchema();
         $columnSchema->type = $type;
         $columnSchema->phpType = $phpType;
-        $this->assertEquals($expectedResult, $columnSchema->phpTypecast($value));
+        $this->assertSame($expectedResult, $columnSchema->phpTypecast($value));
     }
 }

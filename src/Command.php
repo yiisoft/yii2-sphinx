@@ -222,34 +222,38 @@ class Command extends \yii\db\Command
     #[\Override]
     public function bindValue($name, $value, $dataType = null)
     {
-        if ($this->db->enableFloatConversion && $dataType === null && is_float($value)) {
-            $this->floatParams[$name] = $value;
-            return $this;
-        }
-        return parent::bindValue($name, $value, $dataType);
+        parent::bindValue($name, $value, $dataType);
+        $this->updateFloatBinding($name, $value, $dataType);
+        return $this;
     }
 
-    /**
-     * {@inheritdoc}
-     * @param array<mixed> $values
-     */
+    /** @param array<mixed> $values */
     #[\Override]
     public function bindValues($values)
     {
-        if ($this->db->enableFloatConversion) {
-            if (empty($values)) {
-                return $this;
-            }
-
-            foreach ($values as $name => $value) {
-                if (is_float($value)) {
-                    $this->floatParams[$name] = $value;
-                    unset($values[$name]);
-                }
-            }
+        parent::bindValues($values);
+        foreach ($values as $name => $value) {
+            $this->updateFloatBinding($name, $value, null);
         }
+        return $this;
+    }
 
-        return parent::bindValues($values);
+    private function updateFloatBinding(string|int $name, mixed $value, ?int $dataType): void
+    {
+        if (is_string($name) && $this->db->enableFloatConversion && $dataType === null && is_float($value)) {
+            $this->floatParams[$name] = $value;
+            unset($this->pendingParams[$name], $this->params[$name]);
+        } elseif (isset($this->floatParams[$name])) {
+            unset($this->floatParams[$name]);
+            $this->cancel();
+        }
+    }
+
+    #[\Override]
+    protected function reset(): void
+    {
+        parent::reset();
+        $this->floatParams = [];
     }
 
     /**
@@ -258,17 +262,18 @@ class Command extends \yii\db\Command
     #[\Override]
     public function prepare($forRead = null): void
     {
+        $sql = $this->getSql() ?? throw new Exception('Missing SQL statement.');
+        if ($this->db->getTransaction()) {
+            if (preg_match('/^\s*UPDATE\b/i', $sql)) {
+                throw new NotSupportedException('Sphinx UPDATE cannot be rolled back. Use REPLACE or update outside a transaction.');
+            }
+            $forRead = false;
+        }
         if ($this->pdoStatement && empty($this->floatParams)) {
             $this->bindPendingParams();
             return;
         }
 
-        $sql = $this->getSql() ?? throw new Exception('Missing SQL statement.');
-
-        if ($this->db->getTransaction()) {
-            // master is in a transaction. use the same connection.
-            $forRead = false;
-        }
         if ($forRead || $forRead === null && $this->db->getSchema()->isReadQuery($sql)) {
             $pdo = $this->db->getSlavePdo();
         } else {
@@ -287,6 +292,18 @@ class Command extends \yii\db\Command
             $errorInfo = $e instanceof \PDOException ? $e->errorInfo : null;
             throw new Exception($message, $errorInfo, (int) $e->getCode(), $e);
         }
+    }
+
+    /**
+     * A later float binding can require a new statement. Retain the other
+     * bindings and their explicit PDO types until the SQL changes.
+     */
+    #[\Override]
+    protected function bindPendingParams(): void
+    {
+        $bindings = $this->pendingParams;
+        parent::bindPendingParams();
+        $this->pendingParams = $bindings;
     }
 
     /**

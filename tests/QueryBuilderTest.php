@@ -39,6 +39,15 @@ class QueryBuilderTest extends TestCase
     public static function dataProviderBuildCondition(): array
     {
         $conditions = [
+            [['and', [], ['not', []]], '', []],
+            [['in', [], [1]], '', []],
+            [['not in', 'id', []], '', []],
+            [['in', 'id', [['id' => 1], []]], '`id` IN (:qp0, NULL)', [':qp0' => 1]],
+            [['in', ['id', 'name'], [['id' => 1]]], '(`id`, `name`) IN ((:qp0, NULL))', [':qp0' => 1]],
+            [['YEAR(created)' => null], 'YEAR(created) IS NULL', []],
+            [['between', 'YEAR(created)', 2020, 2022], 'YEAR(created) BETWEEN :qp0 AND :qp1', [':qp0' => 2020, ':qp1' => 2022]],
+            [['like', 'name', '50%_off'], '`name` LIKE :qp0', [':qp0' => '%50\%\_off%']],
+            [['or like', 'name', ['cat', new Expression(':term', [':term' => 'dog%'])]], '`name` LIKE :qp0 OR `name` LIKE :term', [':qp0' => '%cat%', ':term' => 'dog%']],
             // empty values
             [['like', 'name', []], '0=1', []],
             [['not like', 'name', []], '', []],
@@ -132,5 +141,76 @@ class QueryBuilderTest extends TestCase
         list($sql, $params) = $this->createQueryBuilder()->build($query);
         $this->assertEquals('SELECT *' . (empty($expected) ? '' : ' WHERE ' . $expected), $sql);
         $this->assertEquals($expectedParams, $params);
+    }
+
+    public function testSelectAliasesAndSubqueryBindings(): void
+    {
+        $inner = (new Query())->select('id')->from(['a' => 'articles'])->where(['author_id' => 7]);
+        $query = (new Query())->select(['id as document'], 'DISTINCT')->from(['recent' => $inner]);
+        [$sql, $params] = $this->createQueryBuilder()->build($query);
+        $this->assertSame('SELECT DISTINCT `id` AS `document` FROM (SELECT `id` FROM `articles` `a` WHERE `author_id`=:qp0) `recent`', $sql);
+        $this->assertSame([':qp0' => 7], $params);
+        $params = [];
+        $this->assertSame('(`id`) IN (SELECT `id` FROM `articles` `a` WHERE `author_id`=:qp0)', $this->createQueryBuilder()->buildCondition([], ['in', 'id', $inner], $params));
+        $this->assertSame([':qp0' => 7], $params);
+    }
+
+    public function testOrderAndLimitOnRawQuery(): void
+    {
+        $sql = $this->createQueryBuilder()->buildOrderByAndLimit('SELECT id FROM yii2_test_article_index', ['id' => SORT_ASC], 2, 1);
+        $this->assertEquals([2, 3], $this->getConnection()->createCommand($sql)->queryColumn());
+    }
+
+    public function testColumnListsAndOptionExpressions(): void
+    {
+        $builder = $this->createQueryBuilder();
+        $this->assertSame('YEAR(created)', $builder->buildColumns('YEAR(created)'));
+        $this->assertSame('`id`, `title`', $builder->buildColumns('id, title'));
+        $this->assertSame('WEIGHT()', $builder->buildColumns([new Expression('WEIGHT()')]));
+        $params = [];
+        $this->assertSame('OPTION weights = (10, :qp0)', $builder->buildOption(['weights' => [new Expression('10'), 2]], $params));
+        $this->assertSame([':qp0' => 2], $params);
+    }
+
+    /** @return array<string,array{array<mixed>,class-string<\Throwable>}> */
+    public static function invalidConditions(): array
+    {
+        return [
+            'missing negation' => [['not'], \yii\base\InvalidParamException::class],
+            'missing upper bound' => [['between', 'id', 1], \yii\db\Exception::class],
+            'missing values' => [['in', 'id'], \yii\db\Exception::class],
+            'missing pattern' => [['like', 'title'], \yii\base\InvalidParamException::class],
+            'missing operand' => [['>', 'price'], \yii\base\InvalidParamException::class],
+            'missing column' => [['in', '', []], \yii\db\Exception::class],
+        ];
+    }
+
+    /** @param array<mixed> $condition
+     * @param class-string<\Throwable> $exception
+     */
+    #[DataProvider('invalidConditions')]
+    public function testInvalidConditions(array $condition, string $exception): void
+    {
+        $this->expectException($exception);
+        $this->expectExceptionMessage('Operator');
+        $this->createQueryBuilder()->build((new Query())->where($condition));
+    }
+
+    public function testUnsupportedExpression(): void
+    {
+        $this->expectException(\yii\base\NotSupportedException::class);
+        $this->createQueryBuilder()->build((new Query())->where(new \yii\db\conditions\SimpleCondition('id', '=', 1)));
+    }
+
+    public function testInvalidFacet(): void
+    {
+        $this->expectException(\yii\base\InvalidConfigException::class);
+        $this->createQueryBuilder()->build((new Query())->facets(['author' => 'author_id']));
+    }
+
+    public function testImplicitSelectAlias(): void
+    {
+        $params = [];
+        $this->assertSame('SELECT `id` AS `document`', $this->createQueryBuilder()->buildSelect(['id document'], $params));
     }
 }

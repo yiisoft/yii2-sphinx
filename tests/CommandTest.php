@@ -494,4 +494,106 @@ class CommandTest extends TestCase
 
         $this->assertSame('SELECT * FROM yii2_test_item_index WHERE category_id != 12 price < 5.5', $command->getRawSql());
     }
+
+    public function testBindFloatAndInteger(): void
+    {
+        $command = $this->getConnection()->createCommand('SELECT id FROM yii2_test_item_index WHERE price < :price AND id > :id');
+        $command->bindValue(':price', 5.5)->bindValue(':id', 0);
+        $this->assertCount(1, $command->queryColumn());
+        $command->bindValue(':price', 200);
+        $this->assertCount(2, $command->queryColumn());
+        $command->bindValues([':price' => 5.5]);
+        $this->assertCount(1, $command->queryColumn());
+        $command->bindValues([':price' => 200]);
+        $this->assertCount(2, $command->queryColumn());
+        $command->bindValue(':price', 200.7);
+        $this->assertCount(2, $command->queryColumn());
+    }
+
+    public function testPrepareErrorPreservesSqlAndDriverException(): void
+    {
+        $db = new \yii\sphinx\Connection($this->sphinxConfig);
+        $pdo = $this->createStub(\PDO::class);
+        $pdo->method('prepare')->willThrowException(new \PDOException('Connection lost'));
+        $db->pdo = $pdo;
+        $sql = 'SELECT * FROM missing_index WHERE id = :id';
+        try {
+            $db->createCommand($sql)->prepare();
+            $this->fail('The driver error should propagate.');
+        } catch (\yii\db\Exception $e) {
+            $this->assertStringContainsString('Failed to prepare SphinxQL: ' . $sql, $e->getMessage());
+            $this->assertInstanceOf(\PDOException::class, $e->getPrevious());
+            $this->assertSame($e, $db->getSchema()->convertException($e, $sql));
+        }
+    }
+
+    public function testRuntimeIndexDdl(): void
+    {
+        $command = $this->getConnection()->createCommand();
+        $this->assertSame("CREATE TABLE `docs` (\n\t`title` text,\n\tprice float\n) type='rt'", $command->createTable('docs', ['title' => 'text', 'price float'], "type='rt'")->getSql());
+        $this->assertSame('ALTER TABLE `docs` ADD COLUMN `price` float', $command->addColumn('docs', 'price', new \yii\db\ColumnSchemaBuilder('float'))->getSql());
+        $this->assertSame('ALTER TABLE `docs` DROP COLUMN `price`', $command->dropColumn('docs', 'price')->getSql());
+        $this->assertSame('DROP TABLE `docs`', $command->dropTable('docs')->getSql());
+    }
+
+    public function testTruncateTableClearsRuntimeIndex(): void
+    {
+        $db = $this->getConnection();
+        $db->createCommand()->insert('yii2_test_rt_index', ['id' => 42])->execute();
+        $db->createCommand()->truncateTable('yii2_test_rt_index')->execute();
+        $this->assertSame([], $db->createCommand('SELECT id FROM yii2_test_rt_index')->queryColumn());
+    }
+
+    /** @return array<string,array{string,array<mixed>}> */
+    public static function unsupportedOperations(): array
+    {
+        return [
+            'rename table' => ['renameTable', ['docs', 'articles']],
+            'rename column' => ['renameColumn', ['docs', 'price', 'cost']],
+            'alter column' => ['alterColumn', ['docs', 'price', 'float']],
+            'add primary key' => ['addPrimaryKey', ['pk', 'docs', 'id']],
+            'drop primary key' => ['dropPrimaryKey', ['pk', 'docs']],
+            'add foreign key' => ['addForeignKey', ['fk', 'docs', 'author', 'authors', 'id']],
+            'drop foreign key' => ['dropForeignKey', ['fk', 'docs']],
+            'create index' => ['createIndex', ['idx', 'docs', 'price']],
+            'drop index' => ['dropIndex', ['idx', 'docs']],
+            'reset sequence' => ['resetSequence', ['docs']],
+            'integrity check' => ['checkIntegrity', []],
+        ];
+    }
+
+    /** @param array<mixed> $arguments */
+    #[\PHPUnit\Framework\Attributes\DataProvider('unsupportedOperations')]
+    public function testUnsupportedOperation(string $method, array $arguments): void
+    {
+        $this->expectException(\yii\base\NotSupportedException::class);
+        $this->expectExceptionMessage($method);
+        $this->getConnection()->createCommand()->$method(...$arguments);
+    }
+
+    public function testNoAutoIncrement(): void
+    {
+        $this->expectException(\yii\base\NotSupportedException::class);
+        $this->getConnection()->getLastInsertID();
+    }
+
+    /** @return array<string,array{string,array<mixed>}> */
+    public static function missingIndexWrites(): array
+    {
+        return [
+            'insert' => ['insert', [['id' => 1]]],
+            'batch insert' => ['batchInsert', [['id'], [[1]]]],
+            'update' => ['update', [['price' => 5], ['id' => 1]]],
+        ];
+    }
+
+    /** @param array<mixed> $arguments */
+    #[\PHPUnit\Framework\Attributes\DataProvider('missingIndexWrites')]
+    public function testMissingIndexReportsServerError(string $method, array $arguments): void
+    {
+        $command = $this->getConnection()->createCommand()->$method('missing_index', ...$arguments);
+        $this->expectException(\yii\db\Exception::class);
+        $this->expectExceptionMessage('missing_index');
+        $command->execute();
+    }
 }

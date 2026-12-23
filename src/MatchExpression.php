@@ -108,7 +108,7 @@ class MatchExpression extends BaseObject
 
     /**
      * Constructor.
-     * @param string $match the MATCH expression
+     * @param string|array<mixed>|Expression|null $match the MATCH expression
      * @param array<mixed> $params expression parameters.
      * @param array<mixed> $config name-value pairs that will be used to initialize the object properties
      */

@@ -50,7 +50,7 @@ use yii\base\NotSupportedException;
  *
  * For more information about how to perform various DB queries, please refer to [[Command]].
  *
- * This class supports transactions exactly as "yii\db\Connection".
+ * Sphinx transactions support INSERT, REPLACE and DELETE on real-time indexes. UPDATE cannot be rolled back.
  *
  * Note: while this class extends "yii\db\Connection" some of its methods are not supported.
  *
@@ -80,6 +80,8 @@ class Connection extends \yii\db\Connection
      * @since 2.0.6
      */
     public $enableFloatConversion = true;
+
+    public $pdoClass = Pdo::class;
 
 
     /**

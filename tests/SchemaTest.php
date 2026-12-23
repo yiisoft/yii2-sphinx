@@ -108,4 +108,80 @@ class SchemaTest extends TestCase
         $this->assertNotNull($indexSchema);
         $this->assertEquals('id', $indexSchema->primaryKey);
     }
+
+    public function testRefreshReloadsNamesAndColumns(): void
+    {
+        $db = $this->getConnection();
+        $db->enableSchemaCache = true;
+        $db->schemaCache = new \yii\caching\ArrayCache();
+        $db->tablePrefix = 'yii2_test_';
+        $schema = $db->getSchema();
+        $this->assertSame(7, $schema->quoteValue(7));
+        $this->assertSame('{{%rt_index}}', $schema->quoteIndexName('{{%rt_index}}'));
+        $index = $schema->getIndexSchema('{{%rt_index}}');
+        $this->assertNotNull($index);
+        $this->assertSame('yii2_test_rt_index', $index->name);
+        $this->assertContains('category', $index->getColumnNames());
+        $this->assertTrue($index->isIsRuntime());
+        $index->setIsRuntime(false);
+        $this->assertFalse($index->isRt);
+        $schema->refresh();
+        $this->assertContains($index->name, $schema->getIndexNames());
+        $fresh = $schema->getIndexSchema('{{%rt_index}}');
+        $this->assertNotSame($index, $fresh);
+        $this->assertTrue($fresh?->isRt);
+    }
+
+    /**
+     * Simulate DESCRIBE responses from other Sphinx configurations.
+     * @param array<mixed>|\yii\db\Exception $response
+     */
+    private function describe(array|\yii\db\Exception $response): ?\yii\sphinx\IndexSchema
+    {
+        $command = $this->createStub(\yii\sphinx\Command::class);
+        if ($response instanceof \yii\db\Exception) {
+            $command->method('queryAll')->willThrowException($response);
+        } else {
+            $command->method('queryAll')->willReturn($response);
+        }
+        $db = $this->createMock(\yii\sphinx\Connection::class);
+        $db->expects($this->once())->method('createCommand')->with('DESCRIBE `documents`')->willReturn($command);
+        $schema = $this->createPartialMock(\yii\sphinx\Schema::class, ['getIndexTypes']);
+        $schema->db = $db;
+        $schema->expects($this->once())->method('getIndexTypes')->willReturn(['documents' => 'distributed']);
+        return $schema->getIndexSchema('documents');
+    }
+
+    public function testRemoteOnlyIndexHasPrimaryKey(): void
+    {
+        $index = $this->describe([['Type' => 'agent', 'Agent' => 'search:9312:documents']]);
+        $this->assertNotNull($index);
+        $this->assertSame(['id'], $index->getColumnNames());
+        $this->assertSame('id', $index->primaryKey);
+        $this->assertTrue($index->columns['id']->isPrimaryKey);
+    }
+
+    public function testFieldAndAttributeMetadataInEitherOrder(): void
+    {
+        $index = $this->describe([
+            ['Field' => 'tags', 'Type' => 'field'],
+            ['Field' => 'tags', 'Type' => 'uint_set'],
+            ['Field' => 'title', 'Type' => 'string'],
+            ['Field' => 'title', 'Type' => 'field'],
+            ['Field' => 'extra', 'Type' => 'json'],
+        ]);
+        $this->assertNotNull($index);
+        $this->assertTrue($index->columns['tags']->isMva);
+        $this->assertTrue($index->columns['tags']->isField);
+        $this->assertTrue($index->columns['title']->isField);
+        $this->assertTrue($index->columns['title']->isAttribute);
+        $this->assertSame('string', $index->columns['extra']->phpType);
+    }
+
+    public function testDescribeFailureIsNotAMissingIndex(): void
+    {
+        $error = new \yii\db\Exception('Connection lost');
+        $this->expectExceptionObject($error);
+        $this->describe($error);
+    }
 }

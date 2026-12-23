@@ -182,7 +182,7 @@ class ActiveDataProvider extends \yii\data\ActiveDataProvider
             throw new InvalidConfigException('The "query" property must be an instance "' . Query::class . '" or its subclasses.');
         }
 
-        if (!empty($this->query->showMeta)) {
+        if (!empty($this->query->showMeta) && empty($this->query->having)) {
             $meta = $this->getMeta();
 
             if (isset($meta['total_found'])) {

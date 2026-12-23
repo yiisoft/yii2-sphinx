@@ -604,6 +604,9 @@ abstract class ActiveRecord extends BaseActiveRecord
                 $condition = $this->getOldPrimaryKey(true);
                 $lock = $this->optimisticLock();
                 if ($lock !== null) {
+                    if ($db->getTransaction() !== null) {
+                        throw new NotSupportedException('Sphinx cannot verify an optimistic DELETE before commit.');
+                    }
                     $condition[$lock] = $this->$lock;
                 }
                 $result = $this->deleteAll($condition);

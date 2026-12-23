@@ -331,6 +331,7 @@ class MatchBuilder extends BaseObject
         }
 
         foreach ($params as $name => $value) {
+            $name = (string) $name;
             if (strncmp($name, ':', 1) !== 0) {
                 $name = ':' . $name;
             }
