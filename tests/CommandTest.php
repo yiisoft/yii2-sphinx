@@ -12,6 +12,8 @@ namespace yiiunit\extensions\sphinx;
 
 use PHPUnit\Framework\Attributes\Depends;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
+use yii\base\InvalidParamException;
 use yii\db\DataReader;
 
 #[Group('sphinx')]
@@ -452,6 +454,41 @@ class CommandTest extends TestCase
 
         $rows = $db->createCommand('SELECT * FROM yii2_test_rt_index')->queryAll();
         $this->assertEquals(3, count($rows), 'No rows inserted!');
+    }
+
+    /** @see https://github.com/yiisoft/yii2-sphinx/issues/113 */
+    #[TestWith(['batchInsert', false])]
+    #[TestWith(['batchReplace', false])]
+    #[TestWith(['batchInsert', true])]
+    #[TestWith(['batchReplace', true])]
+    public function testBatchWriteWithMixedNullValues(string $method, bool $additionalNulls): void
+    {
+        $db = $this->getConnection();
+        $command = $db->createCommand()->$method(
+            'yii2_test_rt_index',
+            ['id', 'type_id', 'title', 'category'],
+            [
+                [1, 11, $additionalNulls ? null : 'First', [1, 2]],
+                [2, null, 'Second', [3]],
+                [3, 33, 'Third', $additionalNulls ? null : [4]],
+            ]
+        );
+
+        $this->assertSame(3, $command->execute());
+        $rows = $db->createCommand('SELECT type_id, title, category FROM yii2_test_rt_index ORDER BY id ASC')->queryAll();
+        $this->assertEquals([11, 0, 33], array_column($rows, 'type_id'));
+        $this->assertSame([$additionalNulls ? '' : 'First', 'Second', 'Third'], array_column($rows, 'title'));
+        $this->assertSame(['1,2', '3', $additionalNulls ? '' : '4'], array_column($rows, 'category'));
+    }
+
+    #[TestWith(['id'])]
+    #[TestWith(['unknown_column'])]
+    public function testBatchWriteRejectsNullWithoutDefault(string $column): void
+    {
+        $command = $this->getConnection()->createCommand();
+        $this->expectException(InvalidParamException::class);
+        $this->expectExceptionMessage("Cannot infer a default value for column '$column'.");
+        $command->batchInsert('yii2_test_rt_index', [$column, 'title'], [[1, 'First'], [null, 'Second']]);
     }
 
     /**

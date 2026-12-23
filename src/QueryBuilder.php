@@ -299,17 +299,34 @@ class QueryBuilder extends BaseObject
             $indexSchemas = [];
         }
 
+        // Sphinx cannot insert NULL. Only omit columns that are null in every row.
         $notNullColumns = [];
+        foreach ($columns as $i => $name) {
+            foreach ($rows as $row) {
+                if (isset($row[$i])) {
+                    $notNullColumns[$i] = $name;
+                    break;
+                }
+            }
+        }
+
         $values = [];
         foreach ($rows as $row) {
             $vs = [];
-            foreach ($row as $i => $value) {
+            foreach ($notNullColumns as $i => $name) {
+                $value = $row[$i] ?? null;
                 if ($value === null) {
-                    continue;
-                } elseif (!in_array($columns[$i], $notNullColumns)) {
-                    $notNullColumns[] = $columns[$i];
+                    $column = $indexSchema?->getColumn($name);
+                    if ($column === null || $column->isPrimaryKey) {
+                        throw new InvalidParamException("Cannot infer a default value for column '$name'.");
+                    }
+                    $value = match (true) {
+                        $column->isMva => [],
+                        $column->type === Schema::TYPE_STRING => '',
+                        default => 0,
+                    };
                 }
-                $vs[] = $this->composeColumnValue($indexSchemas, $columns[$i], $value, $params);
+                $vs[] = $this->composeColumnValue($indexSchemas, $name, $value, $params);
             }
             $values[] = '(' . implode(', ', $vs) . ')';
         }
