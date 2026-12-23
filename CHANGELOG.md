@@ -11,7 +11,7 @@ Yii Framework 2 sphinx extension Change Log
 - Bug #166: Handle string index names in `buildFrom()` and reject empty column names in `IN` conditions (@s1lver)
 - Bug #166: Reload index names and types after `Schema::refresh()` (@s1lver)
 - Bug #166: Fix index filtering and model naming for wildcard patterns in Gii (@s1lver)
-- Bug #106: Preserve trailing backslashes in `MatchExpression` parameters
+- Bug #106: Preserve trailing backslashes in `MatchExpression` parameters (@s1lver)
 - Enh #166: Raise the minimum PHP version to 8.3, and fix PHPStan level 8 errors (@s1lver)
 - Enh #166: Raise the minimum required Yii version from 2.0.54 to 2.0.56 (@s1lver)
 
