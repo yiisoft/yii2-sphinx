@@ -6,13 +6,14 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yiiunit\extensions\sphinx;
 
+use PHPUnit\Framework\Attributes\Group;
 use yii\sphinx\Connection;
 
-/**
- * @group sphinx
- */
+#[Group('sphinx')]
 class ConnectionTest extends TestCase
 {
     public function testConstruct(): void
@@ -34,7 +35,7 @@ class ConnectionTest extends TestCase
 
         $connection->open();
         $this->assertTrue($connection->isActive);
-        $this->assertTrue($connection->pdo instanceof \PDO);
+        $this->assertInstanceOf(\PDO::class, $connection->pdo);
 
         $connection->close();
         $this->assertFalse($connection->isActive);

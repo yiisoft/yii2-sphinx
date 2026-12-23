@@ -6,6 +6,8 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yii\sphinx;
 
 use Yii;
@@ -40,7 +42,8 @@ use yii\db\Expression;
  *
  * Warning: even if you do not set any query limit, implicit LIMIT 0,20 is present by default!
  *
- * @property Connection $connection Sphinx connection instance.
+ * @property-read Connection $connection Sphinx connection instance.
+ * @property-write Connection|null $connection Sphinx connection instance.
  *
  * @author Paul Klimov <klimov.paul@gmail.com>
  * @since 2.0
@@ -48,7 +51,7 @@ use yii\db\Expression;
 class Query extends \yii\db\Query
 {
     /**
-     * @var string|Expression text, which should be searched in fulltext mode.
+     * @var string|Expression|MatchExpression|null text, which should be searched in fulltext mode.
      * This value will be composed into MATCH operator inside the WHERE clause.
      * Note: this value will be processed by [[Connection::escapeMatchValue()]],
      * if you need to compose complex match condition use [[Expression]],
@@ -56,19 +59,19 @@ class Query extends \yii\db\Query
      */
     public $match;
     /**
-     * @var string WITHIN GROUP ORDER BY clause. This is a Sphinx specific extension
+     * @var array<mixed>|null WITHIN GROUP ORDER BY clause. This is a Sphinx specific extension
      * that lets you control how the best row within a group will to be selected.
      * The possible value matches the [[orderBy]] one.
      */
     public $within;
     /**
-     * @var array per-query options in format: optionName => optionValue
+     * @var array<mixed>|null per-query options in format: optionName => optionValue
      * They will compose OPTION clause. This is a Sphinx specific extension
      * that lets you control a number of per-query options.
      */
     public $options;
     /**
-     * @var callable PHP callback, which should be used to fetch source data for the snippets.
+     * @var callable|null PHP callback, which should be used to fetch source data for the snippets.
      * Such callback will receive array of query result rows as an argument and must return the
      * array of snippet source strings in the order, which match one of incoming rows.
      * For example:
@@ -89,11 +92,11 @@ class Query extends \yii\db\Query
      */
     public $snippetCallback;
     /**
-     * @var array query options for the call snippet.
+     * @var array<mixed> query options for the call snippet.
      */
     public $snippetOptions;
     /**
-     * @var array facet search specifications.
+     * @var array<mixed>|null facet search specifications.
      * For example:
      *
      * ```php
@@ -132,13 +135,23 @@ class Query extends \yii\db\Query
     public $groupLimit;
 
     /**
-     * @var Connection the Sphinx connection used to generate the SQL statements.
+     * @var Connection|null the Sphinx connection used to generate the SQL statements.
      */
-    private $_connection;
+    private ?Connection $_connection = null;
 
 
     /**
-     * @param Connection $connection Sphinx connection instance
+     * @param QueryBuilder|\yii\db\QueryBuilder $builder
+     * @return static
+     */
+    #[\Override]
+    public function prepare($builder)
+    {
+        return $this;
+    }
+
+    /**
+     * @param Connection|null $connection Sphinx connection instance
      * @return $this the query object itself
      */
     public function setConnection($connection)
@@ -165,7 +178,11 @@ class Query extends \yii\db\Query
      */
     protected function defaultConnection()
     {
-        return Yii::$app->get('sphinx');
+        $db = \Yii::$app?->get('sphinx');
+        if (!$db instanceof Connection) {
+            throw new \yii\base\InvalidConfigException('A Sphinx connection is required.');
+        }
+        return $db;
     }
 
     /**
@@ -174,6 +191,7 @@ class Query extends \yii\db\Query
      * If this parameter is not given, the `sphinx` application component will be used.
      * @return Command the created Sphinx command instance.
      */
+    #[\Override]
     public function createCommand($db = null)
     {
         $this->setConnection($db);
@@ -185,7 +203,10 @@ class Query extends \yii\db\Query
 
     /**
      * {@inheritdoc}
+     * @param array<mixed> $rows
+     * @return array<mixed>
      */
+    #[\Override]
     public function populate($rows)
     {
         return parent::populate($this->fillUpSnippets($rows));
@@ -193,7 +214,9 @@ class Query extends \yii\db\Query
 
     /**
      * {@inheritdoc}
+     * @return array<mixed>|false
      */
+    #[\Override]
     public function one($db = null)
     {
         $row = parent::one($db);
@@ -205,9 +228,22 @@ class Query extends \yii\db\Query
     }
 
     /**
+     * Sphinx does not support SELECT EXISTS. Fetch at most one matching row.
+     * @param Connection|null $db
+     */
+    #[\Override]
+    public function exists($db = null): bool
+    {
+        if ($this->emulateExecution || $this->limit === 0) {
+            return false;
+        }
+        return (clone $this)->limit(1)->createCommand($db)->queryOne() !== false;
+    }
+
+    /**
      * Executes the query and returns the complete search result including e.g. hits, facets.
      * @param Connection $db the Sphinx connection used to generate the SQL statement.
-     * @return array the query results.
+     * @return array<mixed> the query results.
      */
     public function search($db = null)
     {
@@ -224,7 +260,7 @@ class Query extends \yii\db\Query
         $rawRows = $dataReader->readAll();
 
         $facets = [];
-        foreach ($this->facets as $facetKey => $facetValue) {
+        foreach ($this->facets ?? [] as $facetKey => $facetValue) {
             $dataReader->nextResult();
             $rawFacetResults = $dataReader->readAll();
 
@@ -295,7 +331,11 @@ class Query extends \yii\db\Query
 
     /**
      * {@inheritdoc}
+     * @param string|array<mixed> $table
+     * @param string|array<mixed> $on
+     * @param array<mixed> $params
      */
+    #[\Override]
     public function join($type, $table, $on = '', $params = [])
     {
         throw new NotSupportedException('"' . __METHOD__ . '" is not supported.');
@@ -303,7 +343,11 @@ class Query extends \yii\db\Query
 
     /**
      * {@inheritdoc}
+     * @param string|array<mixed> $table
+     * @param string|array<mixed> $on
+     * @param array<mixed> $params
      */
+    #[\Override]
     public function innerJoin($table, $on = '', $params = [])
     {
         throw new NotSupportedException('"' . __METHOD__ . '" is not supported.');
@@ -311,7 +355,11 @@ class Query extends \yii\db\Query
 
     /**
      * {@inheritdoc}
+     * @param string|array<mixed> $table
+     * @param string|array<mixed> $on
+     * @param array<mixed> $params
      */
+    #[\Override]
     public function leftJoin($table, $on = '', $params = [])
     {
         throw new NotSupportedException('"' . __METHOD__ . '" is not supported.');
@@ -319,7 +367,11 @@ class Query extends \yii\db\Query
 
     /**
      * {@inheritdoc}
+     * @param string|array<mixed> $table
+     * @param string|array<mixed> $on
+     * @param array<mixed> $params
      */
+    #[\Override]
     public function rightJoin($table, $on = '', $params = [])
     {
         throw new NotSupportedException('"' . __METHOD__ . '" is not supported.');
@@ -329,6 +381,7 @@ class Query extends \yii\db\Query
      * {@inheritdoc}
      * @since 2.0.9
      */
+    #[\Override]
     public function getTablesUsedInFrom()
     {
         // feature not supported, returning a stub:
@@ -337,7 +390,7 @@ class Query extends \yii\db\Query
 
     /**
      * Sets the query options.
-     * @param array $options query options in format: optionName => optionValue
+     * @param array<mixed> $options query options in format: optionName => optionValue
      * @return $this the query object itself
      * @see addOptions()
      */
@@ -350,7 +403,7 @@ class Query extends \yii\db\Query
 
     /**
      * Adds additional query options.
-     * @param array $options query options in format: optionName => optionValue
+     * @param array<mixed> $options query options in format: optionName => optionValue
      * @return $this the query object itself
      * @see options()
      */
@@ -367,7 +420,7 @@ class Query extends \yii\db\Query
 
     /**
      * Sets the WITHIN GROUP ORDER BY part of the query.
-     * @param string|array $columns the columns (and the directions) to find best row within a group.
+     * @param string|array<mixed> $columns the columns (and the directions) to find best row within a group.
      * Columns can be specified in either a string (e.g. "id ASC, name DESC") or an array
      * (e.g. `['id' => Query::SORT_ASC, 'name' => Query::SORT_DESC]`).
      * The method will automatically quote the column names unless a column contains some parenthesis
@@ -384,7 +437,7 @@ class Query extends \yii\db\Query
 
     /**
      * Adds additional WITHIN GROUP ORDER BY columns to the query.
-     * @param string|array $columns the columns (and the directions) to find best row within a group.
+     * @param string|array<mixed> $columns the columns (and the directions) to find best row within a group.
      * Columns can be specified in either a string (e.g. "id ASC, name DESC") or an array
      * (e.g. `['id' => Query::SORT_ASC, 'name' => Query::SORT_DESC]`).
      * The method will automatically quote the column names unless a column contains some parenthesis
@@ -419,7 +472,7 @@ class Query extends \yii\db\Query
 
     /**
      * Sets FACET part of the query.
-     * @param array $facets facet specifications.
+     * @param array<mixed> $facets facet specifications.
      * @return $this the query object itself
      */
     public function facets($facets)
@@ -430,7 +483,7 @@ class Query extends \yii\db\Query
 
     /**
      * Adds additional FACET part of the query.
-     * @param array $facets facet specifications.
+     * @param array<mixed> $facets facet specifications.
      * @return $this the query object itself
      */
     public function addFacets($facets)
@@ -471,7 +524,7 @@ class Query extends \yii\db\Query
 
     /**
      * Sets the call snippets query options.
-     * @param array $options call snippet options in format: option_name => option_value
+     * @param array<mixed> $options call snippet options in format: option_name => option_value
      * @return $this the query object itself
      * @see snippetCallback
      */
@@ -485,8 +538,8 @@ class Query extends \yii\db\Query
     /**
      * Fills the query result rows with the snippets built from source determined by
      * [[snippetCallback]] result.
-     * @param array $rows raw query result rows.
-     * @return array query result rows with filled up snippets.
+     * @param array<mixed> $rows raw query result rows.
+     * @return array<mixed> query result rows with filled up snippets.
      */
     protected function fillUpSnippets($rows)
     {
@@ -506,20 +559,20 @@ class Query extends \yii\db\Query
 
     /**
      * Builds a snippets from provided source data.
-     * @param array $source the source data to extract a snippet from.
+     * @param array<mixed> $source the source data to extract a snippet from.
      * @throws InvalidCallException in case [[match]] is not specified.
-     * @return array snippets list.
+     * @return array<mixed> snippets list.
      */
     protected function callSnippets(array $source)
     {
-        return $this->callSnippetsInternal($source, $this->from[0]);
+        return $this->callSnippetsInternal($source, ((array) $this->from)[0] ?? throw new \yii\base\InvalidConfigException('Missing source index.'));
     }
 
     /**
      * Builds a snippets from provided source data by the given index.
-     * @param array $source the source data to extract a snippet from.
+     * @param array<mixed> $source the source data to extract a snippet from.
      * @param string $from name of the source index.
-     * @return array snippets list.
+     * @return array<mixed> snippets list.
      * @throws InvalidCallException in case [[match]] is not specified.
      */
     protected function callSnippetsInternal(array $source, $from)
@@ -537,34 +590,50 @@ class Query extends \yii\db\Query
 
     /**
      * {@inheritdoc}
+     * @param Connection|null $db
+     * @return int|string|false|null
      */
+    #[\Override]
     protected function queryScalar($selectExpression, $db)
     {
         if (!empty($this->emulateExecution)) {
             return null;
         }
 
-        $select = $this->select;
-        $limit = $this->limit;
-        $offset = $this->offset;
-
-        $this->select = [$selectExpression];
-        $this->limit = null;
-        $this->offset = null;
-        $command = $this->createCommand($db);
-
-        $this->select = $select;
-        $this->limit = $limit;
-        $this->offset = $offset;
-
-        if (empty($this->groupBy) && empty($this->union) && !$this->distinct) {
-            return $command->queryScalar();
+        if ($this->distinct || !empty($this->union)) {
+            throw new NotSupportedException('Sphinx does not support scalar aggregates over DISTINCT or UNION queries.');
         }
 
-        return (new Query())->select([$selectExpression])
-            ->from(['c' => $this])
-            ->createCommand($command->db)
-            ->queryScalar();
+        $query = clone $this;
+        if (!empty($this->groupBy)) {
+            if ($selectExpression !== 'COUNT(*)') {
+                throw new NotSupportedException('Sphinx only supports SELECT * outside a grouped subquery.');
+            }
+            // total_found counts groups before HAVING. Use it as an upper bound
+            // and count the filtered rows without hydrating ActiveRecord models.
+            $query->limit(1)->offset(0)->facets([])->showMeta(true);
+            $reader = $query->createCommand($db)->query();
+            $reader->nextResult();
+            $meta = array_column($reader->readAll(), 'Value', 'Variable_name');
+            $reader->close();
+            $groups = (int) $meta['total_found'];
+            if (empty($query->having) || $groups === 0) {
+                return $groups;
+            }
+            $query->showMeta(false)->limit($groups)->addOptions(['max_matches' => $groups]);
+            $reader = $query->createCommand($db)->query();
+            $count = 0;
+            while ($reader->read() !== false) {
+                ++$count;
+            }
+            $reader->close();
+            return $count;
+        }
+
+        $query->select = [$selectExpression];
+        $query->limit = null;
+        $query->offset = null;
+        return $query->createCommand($db)->queryScalar();
     }
 
     /**
@@ -573,6 +642,7 @@ class Query extends \yii\db\Query
      * @param Query $from the source query object
      * @return Query the new Query object
      */
+    #[\Override]
     public static function create($from)
     {
         return new self([

@@ -6,16 +6,18 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yiiunit\extensions\sphinx;
 
+use PHPUnit\Framework\Attributes\Group;
 use yiiunit\extensions\sphinx\data\ar\ArticleIndex;
 use yiiunit\extensions\sphinx\data\ar\ActiveRecord;
 
-/**
- * @group sphinx
- */
+#[Group('sphinx')]
 class ActiveQueryTest extends TestCase
 {
+    #[\Override]
     protected function setUp(): void
     {
         parent::setUp();
@@ -41,6 +43,7 @@ class ActiveQueryTest extends TestCase
     {
         $results = ArticleIndex::find()->indexBy('id')->all();
         $result = reset($results);
+        $this->assertInstanceOf(ArticleIndex::class, $result);
         $this->assertTrue($result->id == key($results), 'Unable to index results by column');
     }
 }

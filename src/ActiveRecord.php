@@ -6,6 +6,8 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yii\sphinx;
 
 use yii\base\InvalidConfigException;
@@ -33,20 +35,20 @@ abstract class ActiveRecord extends BaseActiveRecord
     /**
      * The insert operation. This is mainly used when overriding [[transactions()]] to specify which operations are transactional.
      */
-    public const OP_INSERT = 0x01;
+    public const int OP_INSERT = 0x01;
     /**
      * The update operation. This is mainly used when overriding [[transactions()]] to specify which operations are transactional.
      */
-    public const OP_UPDATE = 0x02;
+    public const int OP_UPDATE = 0x02;
     /**
      * The delete operation. This is mainly used when overriding [[transactions()]] to specify which operations are transactional.
      */
-    public const OP_DELETE = 0x04;
+    public const int OP_DELETE = 0x04;
     /**
      * All three operations: insert, update, delete.
      * This is a shortcut of the expression: OP_INSERT | OP_UPDATE | OP_DELETE.
      */
-    public const OP_ALL = 0x07;
+    public const int OP_ALL = 0x07;
 
     /**
      * @var string current snippet value for this Active Record instance.
@@ -62,9 +64,14 @@ abstract class ActiveRecord extends BaseActiveRecord
      * You may override this method if you want to use a different Sphinx connection.
      * @return Connection the Sphinx connection used by this AR class.
      */
+    #[\Override]
     public static function getDb()
     {
-        return \Yii::$app->get('sphinx');
+        $db = \Yii::$app?->get('sphinx');
+        if (!$db instanceof Connection) {
+            throw new \yii\base\InvalidConfigException('A Sphinx connection is required.');
+        }
+        return $db;
     }
 
     /**
@@ -82,7 +89,7 @@ abstract class ActiveRecord extends BaseActiveRecord
      * ```
      *
      * @param string $sql the SQL statement to be executed
-     * @param array $params parameters to be bound to the SQL statement during execution.
+     * @param array<mixed> $params parameters to be bound to the SQL statement during execution.
      * @return ActiveQuery the newly created [[ActiveQuery]] instance
      */
     public static function findBySql($sql, $params = [])
@@ -101,12 +108,13 @@ abstract class ActiveRecord extends BaseActiveRecord
      * Article::updateAll(['status' => 1], 'status = 2');
      * ```
      *
-     * @param array $attributes attribute values (name-value pairs) to be saved into the table
-     * @param string|array $condition the conditions that will be put in the WHERE part of the UPDATE SQL.
+     * @param array<mixed> $attributes attribute values (name-value pairs) to be saved into the table
+     * @param string|array<mixed> $condition the conditions that will be put in the WHERE part of the UPDATE SQL.
      * Please refer to [[Query::where()]] on how to specify this parameter.
-     * @param array $params the parameters (name => value) to be bound to the query.
+     * @param array<mixed> $params the parameters (name => value) to be bound to the query.
      * @return int the number of rows updated
      */
+    #[\Override]
     public static function updateAll($attributes, $condition = '', $params = [])
     {
         $command = static::getDb()->createCommand();
@@ -124,11 +132,12 @@ abstract class ActiveRecord extends BaseActiveRecord
      * Article::deleteAll('status = 3');
      * ```
      *
-     * @param string|array $condition the conditions that will be put in the WHERE part of the DELETE SQL.
+     * @param string|array<mixed> $condition the conditions that will be put in the WHERE part of the DELETE SQL.
      * Please refer to [[Query::where()]] on how to specify this parameter.
-     * @param array $params the parameters (name => value) to be bound to the query.
+     * @param array<mixed> $params the parameters (name => value) to be bound to the query.
      * @return int the number of rows deleted
      */
+    #[\Override]
     public static function deleteAll($condition = '', $params = [])
     {
         $command = static::getDb()->createCommand();
@@ -141,6 +150,7 @@ abstract class ActiveRecord extends BaseActiveRecord
      * {@inheritdoc}
      * @return ActiveQuery the newly created [[ActiveQuery]] instance.
      */
+    #[\Override]
     public static function find()
     {
         return Yii::createObject(ActiveQuery::class, [get_called_class()]);
@@ -182,6 +192,7 @@ abstract class ActiveRecord extends BaseActiveRecord
      *
      * @return string[] the primary keys of the associated Sphinx index.
      */
+    #[\Override]
     public static function primaryKey()
     {
         return [static::getIndexSchema()->primaryKey];
@@ -189,12 +200,13 @@ abstract class ActiveRecord extends BaseActiveRecord
 
     /**
      * Builds a snippet from provided data and query, using specified index settings.
-     * @param string|array $source is the source data to extract a snippet from.
+     * @param string|array<mixed> $source is the source data to extract a snippet from.
      * It could be either a single string or array of strings.
      * @param string $match the full-text query to build snippets for.
-     * @param array $options list of options in format: optionName => optionValue
-     * @return string|array built snippet in case "source" is a string, list of built snippets
+     * @param array<mixed> $options list of options in format: optionName => optionValue
+     * @return string|array<mixed> built snippet in case "source" is a string, list of built snippets
      * in case "source" is an array.
+     * @phpstan-return ($source is array ? array<mixed> : string)
      */
     public static function callSnippets($source, $match, $options = [])
     {
@@ -203,7 +215,7 @@ abstract class ActiveRecord extends BaseActiveRecord
         if (is_array($source)) {
             return $command->queryColumn();
         } else {
-            return $command->queryScalar();
+            return (string) $command->queryScalar();
         }
     }
 
@@ -211,7 +223,7 @@ abstract class ActiveRecord extends BaseActiveRecord
      * Returns tokenized and normalized forms of the keywords, and, optionally, keyword statistics.
      * @param string $text the text to break down to keywords.
      * @param bool $fetchStatistic whether to return document and hit occurrence statistics
-     * @return array keywords and statistics
+     * @return array<mixed> keywords and statistics
      */
     public static function callKeywords($text, $fetchStatistic = false)
     {
@@ -224,7 +236,7 @@ abstract class ActiveRecord extends BaseActiveRecord
     /**
      * @param string $snippet
      */
-    public function setSnippet($snippet)
+    public function setSnippet($snippet): void
     {
         $this->_snippet = $snippet;
     }
@@ -232,7 +244,7 @@ abstract class ActiveRecord extends BaseActiveRecord
     /**
      * Returns current snippet value or generates new one from given match.
      * @param string $match snippet source query
-     * @param array $options list of options in format: optionName => optionValue
+     * @param array<mixed> $options list of options in format: optionName => optionValue
      * @return string snippet value
      */
     public function getSnippet($match = null, $options = [])
@@ -247,7 +259,7 @@ abstract class ActiveRecord extends BaseActiveRecord
     /**
      * Builds up the snippet value from the given query.
      * @param string $match the full-text query to build snippets for.
-     * @param array $options list of options in format: optionName => optionValue
+     * @param array<mixed> $options list of options in format: optionName => optionValue
      * @return string snippet value.
      */
     protected function fetchSnippet($match, $options = [])
@@ -300,7 +312,7 @@ abstract class ActiveRecord extends BaseActiveRecord
      * should be done in a transaction; and in the "api" scenario, all the operations should be done
      * in a transaction.
      *
-     * @return array the declarations of transactional operations. The array keys are scenarios names,
+     * @return array<mixed> the declarations of transactional operations. The array keys are scenarios names,
      * and the array values are the corresponding transaction operations.
      */
     public function transactions()
@@ -311,8 +323,9 @@ abstract class ActiveRecord extends BaseActiveRecord
     /**
      * Returns the list of all attribute names of the model.
      * The default implementation will return all column names of the table associated with this AR class.
-     * @return array list of attribute names.
+     * @return array<mixed> list of attribute names.
      */
+    #[\Override]
     public function attributes()
     {
         return array_keys(static::getIndexSchema()->columns);
@@ -349,11 +362,12 @@ abstract class ActiveRecord extends BaseActiveRecord
      *
      * @param bool $runValidation whether to perform validation before saving the record.
      * If the validation fails, the record will not be inserted.
-     * @param array $attributes list of attributes that need to be saved. Defaults to null,
+     * @param array<mixed> $attributes list of attributes that need to be saved. Defaults to null,
      * meaning all attributes that are loaded from index will be saved.
      * @return bool whether the attributes are valid and the record is inserted successfully.
      * @throws \Exception in case insert failed.
      */
+    #[\Override]
     public function insert($runValidation = true, $attributes = null)
     {
         if ($runValidation && !$this->validate($attributes)) {
@@ -382,8 +396,9 @@ abstract class ActiveRecord extends BaseActiveRecord
 
     /**
      * @see ActiveRecord::insert()
+     * @param string[]|null $attributes
      */
-    private function insertInternal($attributes = null)
+    private function insertInternal(?array $attributes = null): bool
     {
         if (!$this->beforeSave(true)) {
             return false;
@@ -449,7 +464,7 @@ abstract class ActiveRecord extends BaseActiveRecord
      *
      * @param bool $runValidation whether to perform validation before saving the record.
      * If the validation fails, the record will not be inserted into the database.
-     * @param array $attributeNames list of attributes that need to be saved. Defaults to null,
+     * @param array<mixed> $attributeNames list of attributes that need to be saved. Defaults to null,
      * meaning all attributes that are loaded from DB will be saved.
      * @return int|false the number of rows affected, or `false` if validation fails
      * or [[beforeSave()]] stops the updating process.
@@ -457,6 +472,7 @@ abstract class ActiveRecord extends BaseActiveRecord
      * being updated is outdated.
      * @throws \Exception in case update failed.
      */
+    #[\Override]
     public function update($runValidation = true, $attributeNames = null)
     {
         if ($runValidation && !$this->validate($attributeNames)) {
@@ -486,7 +502,9 @@ abstract class ActiveRecord extends BaseActiveRecord
     /**
      * @see CActiveRecord::update()
      * @throws StaleObjectException
+     * @param string[]|null $attributes
      */
+    #[\Override]
     protected function updateInternal($attributes = null)
     {
         if (!$this->beforeSave(false)) {
@@ -501,10 +519,10 @@ abstract class ActiveRecord extends BaseActiveRecord
         // Replace is supported only by runtime indexes and necessary only for field update
         $useReplace = false;
         $indexSchema = $this->getIndexSchema();
-        if ($this->getIndexSchema()->isRt) {
+        if ($indexSchema->isRt) {
             foreach ($values as $name => $value) {
                 $columnSchema = $indexSchema->getColumn($name);
-                if ($columnSchema->isField) {
+                if ($columnSchema?->isField) {
                     $useReplace = true;
                     break;
                 }
@@ -573,6 +591,7 @@ abstract class ActiveRecord extends BaseActiveRecord
      * being deleted is outdated.
      * @throws \Exception in case delete failed.
      */
+    #[\Override]
     public function delete()
     {
         $db = static::getDb();
@@ -585,6 +604,9 @@ abstract class ActiveRecord extends BaseActiveRecord
                 $condition = $this->getOldPrimaryKey(true);
                 $lock = $this->optimisticLock();
                 if ($lock !== null) {
+                    if ($db->getTransaction() !== null) {
+                        throw new NotSupportedException('Sphinx cannot verify an optimistic DELETE before commit.');
+                    }
                     $condition[$lock] = $this->$lock;
                 }
                 $result = $this->deleteAll($condition);
@@ -618,6 +640,7 @@ abstract class ActiveRecord extends BaseActiveRecord
      * @param ActiveRecord $record record to compare to
      * @return bool whether the two active records refer to the same row in the same index.
      */
+    #[\Override]
     public function equals($record)
     {
         if ($this->isNewRecord || $record->isNewRecord) {
@@ -629,8 +652,10 @@ abstract class ActiveRecord extends BaseActiveRecord
 
     /**
      * {@inheritdoc}
+     * @param array<string, mixed> $row
      */
-    public static function populateRecord($record, $row)
+    #[\Override]
+    public static function populateRecord($record, $row): void
     {
         $columns = static::getIndexSchema()->columns;
         foreach ($row as $name => $value) {

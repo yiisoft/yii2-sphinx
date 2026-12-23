@@ -6,6 +6,8 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yii\sphinx;
 
 use yii\base\InvalidConfigException;
@@ -34,12 +36,12 @@ use yii\test\BaseActiveFixture;
 class ActiveFixture extends BaseActiveFixture
 {
     /**
-     * @var Connection|array|string the Sphinx connection object or the application component ID of the Sphinx connection
+     * @var Connection|array<mixed>|string the Sphinx connection object or the application component ID of the Sphinx connection
      * or a configuration array for creating the object.
      */
     public $db = 'sphinx';
     /**
-     * @var string the name of the Sphinx index that this fixture is about. If this property is not set,
+     * @var string|null the name of the Sphinx index that this fixture is about. If this property is not set,
      * the index name will be determined via [[modelClass]].
      * @see modelClass
      */
@@ -53,18 +55,19 @@ class ActiveFixture extends BaseActiveFixture
     public $dataFile;
 
     /**
-     * @var IndexSchema the schema for the index associated with this fixture
+     * @var IndexSchema|null the schema for the index associated with this fixture
      */
-    private $_index;
+    private ?IndexSchema $_index = null;
 
 
     /**
      * {@inheritdoc}
      */
-    public function init()
+    #[\Override]
+    public function init(): void
     {
         parent::init();
-        if (!isset($this->modelClass) && !isset($this->indexName)) {
+        if (empty($this->modelClass) && !isset($this->indexName)) {
             throw new InvalidConfigException('Either "modelClass" or "indexName" must be set.');
         }
     }
@@ -78,13 +81,14 @@ class ActiveFixture extends BaseActiveFixture
      * If you override this method, you should consider calling the parent implementation
      * so that the data returned by [[getData()]] can be populated into the index.
      */
-    public function load()
+    #[\Override]
+    public function load(): void
     {
         $this->resetIndex();
         $this->data = [];
         $index = $this->getIndexSchema();
         foreach ($this->getData() as $alias => $row) {
-            $this->db->createCommand()->insert($index->name, $row)->execute();
+            $this->getConnection()->createCommand()->insert($index->name, $row)->execute();
             $this->data[$alias] = $row;
         }
     }
@@ -97,13 +101,14 @@ class ActiveFixture extends BaseActiveFixture
      *
      * If the data file does not exist, an empty array will be returned.
      *
-     * @return array the data rows to be inserted into the index.
+     * @return array<mixed> the data rows to be inserted into the index.
      */
+    #[\Override]
     protected function getData()
     {
         if ($this->dataFile === null) {
             $class = new \ReflectionClass($this);
-            $dataFile = dirname($class->getFileName()) . '/data/' . $this->getIndexSchema()->name . '.php';
+            $dataFile = dirname($class->getFileName() ?: throw new InvalidConfigException('Missing fixture file.')) . '/data/' . $this->getIndexSchema()->name . '.php';
             return is_file($dataFile) ? require($dataFile) : [];
         } else {
             return parent::getData();
@@ -114,10 +119,10 @@ class ActiveFixture extends BaseActiveFixture
      * Truncates the specified index removing all existing data from it.
      * This method is called before populating fixture data into the index associated with this fixture.
      */
-    protected function resetIndex()
+    protected function resetIndex(): void
     {
         $index = $this->getIndexSchema();
-        $this->db->createCommand()->truncateIndex($index->name)->execute();
+        $this->getConnection()->createCommand()->truncateIndex($index->name)->execute();
     }
 
     /**
@@ -130,10 +135,10 @@ class ActiveFixture extends BaseActiveFixture
             return $this->_index;
         }
 
-        $db = $this->db;
+        $db = $this->getConnection();
         $indexName = $this->indexName;
         if ($indexName === null) {
-            /* @var $modelClass ActiveRecord */
+            /** @var ActiveRecord $modelClass */
             $modelClass = $this->modelClass;
             $indexName = $modelClass::indexName();
         }
@@ -147,5 +152,10 @@ class ActiveFixture extends BaseActiveFixture
         }
 
         return $this->_index;
+    }
+
+    private function getConnection(): Connection
+    {
+        return \yii\di\Instance::ensure($this->db, Connection::class);
     }
 }

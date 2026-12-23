@@ -6,6 +6,8 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yii\sphinx;
 
 use yii\base\NotSupportedException;
@@ -66,10 +68,11 @@ class Command extends \yii\db\Command
      * Note that the values in each row must match the corresponding column names.
      *
      * @param string $index the index that new rows will be inserted into.
-     * @param array $columns the column names
-     * @param array $rows the rows to be batch inserted into the index
+     * @param array<mixed> $columns the column names
+     * @param array<mixed> $rows the rows to be batch inserted into the index
      * @return $this the command object itself
      */
+    #[\Override]
     public function batchInsert($index, $columns, $rows)
     {
         $params = [];
@@ -94,7 +97,7 @@ class Command extends \yii\db\Command
      * Note that the created command is not executed until [[execute()]] is called.
      *
      * @param string $index the index that new rows will be replaced into.
-     * @param array $columns the column data (name => value) to be replaced into the index.
+     * @param array<mixed> $columns the column data (name => value) to be replaced into the index.
      * @return $this the command object itself
      */
     public function replace($index, $columns)
@@ -120,8 +123,8 @@ class Command extends \yii\db\Command
      * Note that the values in each row must match the corresponding column names.
      *
      * @param string $index the index that new rows will be replaced.
-     * @param array $columns the column names
-     * @param array $rows the rows to be batch replaced in the index
+     * @param array<mixed> $columns the column names
+     * @param array<mixed> $rows the rows to be batch replaced in the index
      * @return $this the command object itself
      */
     public function batchReplace($index, $columns, $rows)
@@ -145,13 +148,14 @@ class Command extends \yii\db\Command
      * Note that the created command is not executed until [[execute()]] is called.
      *
      * @param string $index the index to be updated.
-     * @param array $columns the column data (name => value) to be updated.
-     * @param string|array $condition the condition that will be put in the WHERE part. Please
+     * @param array<mixed> $columns the column data (name => value) to be updated.
+     * @param string|array<mixed> $condition the condition that will be put in the WHERE part. Please
      * refer to [[Query::where()]] on how to specify condition.
-     * @param array $params the parameters to be bound to the command
-     * @param array $options list of options in format: optionName => optionValue
+     * @param array<mixed> $params the parameters to be bound to the command
+     * @param array<mixed> $options list of options in format: optionName => optionValue
      * @return $this the command object itself
      */
+    #[\Override]
     public function update($index, $columns, $condition = '', $params = [], $options = [])
     {
         $sql = $this->db->getQueryBuilder()->update($index, $columns, $condition, $params, $options);
@@ -174,10 +178,10 @@ class Command extends \yii\db\Command
     /**
      * Builds a snippet from provided data and query, using specified index settings.
      * @param string $index name of the index, from which to take the text processing settings.
-     * @param string|array $source is the source data to extract a snippet from.
+     * @param string|array<mixed> $source is the source data to extract a snippet from.
      * It could be either a single string or array of strings.
-     * @param string $match the full-text query to build snippets for.
-     * @param array $options list of options in format: optionName => optionValue
+     * @param string|\yii\db\Expression|MatchExpression $match the full-text query to build snippets for.
+     * @param array<mixed> $options list of options in format: optionName => optionValue
      * @return $this the command object itself
      */
     public function callSnippets($index, $source, $match, $options = [])
@@ -206,7 +210,7 @@ class Command extends \yii\db\Command
     // Float handling :
 
     /**
-     * @var array list of 'float' type params, which should be inserted into SQL directly instead of binding.
+     * @var array<mixed> list of 'float' type params, which should be inserted into SQL directly instead of binding.
      * @see Connection::enableFloatConversion
      * @since 2.0.6
      */
@@ -215,52 +219,61 @@ class Command extends \yii\db\Command
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     public function bindValue($name, $value, $dataType = null)
     {
-        if ($this->db->enableFloatConversion && $dataType === null && is_float($value)) {
-            $this->floatParams[$name] = $value;
-            return $this;
-        }
-        return parent::bindValue($name, $value, $dataType);
+        parent::bindValue($name, $value, $dataType);
+        $this->updateFloatBinding($name, $value, $dataType);
+        return $this;
     }
 
-    /**
-     * {@inheritdoc}
-     */
+    /** @param array<mixed> $values */
+    #[\Override]
     public function bindValues($values)
     {
-        if ($this->db->enableFloatConversion) {
-            if (empty($values)) {
-                return $this;
-            }
-
-            foreach ($values as $name => $value) {
-                if (is_float($value)) {
-                    $this->floatParams[$name] = $value;
-                    unset($values[$name]);
-                }
-            }
+        parent::bindValues($values);
+        foreach ($values as $name => $value) {
+            $this->updateFloatBinding($name, $value, null);
         }
+        return $this;
+    }
 
-        return parent::bindValues($values);
+    private function updateFloatBinding(string|int $name, mixed $value, ?int $dataType): void
+    {
+        if (is_string($name) && $this->db->enableFloatConversion && $dataType === null && is_float($value)) {
+            $this->floatParams[$name] = $value;
+            unset($this->pendingParams[$name], $this->params[$name]);
+        } elseif (isset($this->floatParams[$name])) {
+            unset($this->floatParams[$name]);
+            $this->cancel();
+        }
+    }
+
+    #[\Override]
+    protected function reset(): void
+    {
+        parent::reset();
+        $this->floatParams = [];
     }
 
     /**
      * {@inheritdoc}
      */
-    public function prepare($forRead = null)
+    #[\Override]
+    public function prepare($forRead = null): void
     {
+        $sql = $this->getSql() ?? throw new Exception('Missing SQL statement.');
+        if ($this->db->getTransaction()) {
+            if (preg_match('/^\s*UPDATE\b/i', $sql)) {
+                throw new NotSupportedException('Sphinx UPDATE cannot be rolled back. Use REPLACE or update outside a transaction.');
+            }
+            $forRead = false;
+        }
         if ($this->pdoStatement && empty($this->floatParams)) {
             $this->bindPendingParams();
             return;
         }
 
-        $sql = $this->getSql();
-
-        if ($this->db->getTransaction()) {
-            // master is in a transaction. use the same connection.
-            $forRead = false;
-        }
         if ($forRead || $forRead === null && $this->db->getSchema()->isReadQuery($sql)) {
             $pdo = $this->db->getSlavePdo();
         } else {
@@ -272,7 +285,7 @@ class Command extends \yii\db\Command
         }
 
         try {
-            $this->pdoStatement = $pdo->prepare($sql);
+            $this->pdoStatement = ($pdo ?? throw new Exception('Missing PDO connection.'))->prepare($sql);
             $this->bindPendingParams();
         } catch (\Exception $e) {
             $message = $e->getMessage() . "\nFailed to prepare SphinxQL: $sql";
@@ -282,19 +295,31 @@ class Command extends \yii\db\Command
     }
 
     /**
+     * A later float binding can require a new statement. Retain the other
+     * bindings and their explicit PDO types until the SQL changes.
+     */
+    #[\Override]
+    protected function bindPendingParams(): void
+    {
+        $bindings = $this->pendingParams;
+        parent::bindPendingParams();
+        $this->pendingParams = $bindings;
+    }
+
+    /**
      * Parses given SQL replacing bound [[floatParams]] with their values.
      * @param string $sql source SQL.
      * @return string adjusted SQL.
      */
-    private function parseFloatParams($sql)
+    private function parseFloatParams(string $sql): string
     {
         foreach ($this->floatParams as $name => $value) {
-            if (strncmp($name, ':', 1) !== 0) {
+            if (!str_starts_with($name, ':')) {
                 $name = ':' . $name;
             }
             // unable to use `str_replace()` because particular param name may be a substring of another param name
-            $sql = preg_replace('/' . preg_quote($name) . '\b/s', $value, $sql);
-        };
+            $sql = preg_replace('/' . preg_quote($name, '/') . '\b/s', (string) $value, $sql) ?? throw new \RuntimeException(preg_last_error_msg());
+        }
 
         return $sql;
     }
@@ -302,6 +327,7 @@ class Command extends \yii\db\Command
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     public function getRawSql()
     {
         return $this->parseFloatParams(parent::getRawSql());
@@ -311,7 +337,9 @@ class Command extends \yii\db\Command
 
     /**
      * {@inheritdoc}
+     * @param array<mixed> $columns
      */
+    #[\Override]
     public function createTable($table, $columns, $options = null)
     {
         $sql = $this->db->getQueryBuilder()->createTable($table, $columns, $options);
@@ -322,6 +350,7 @@ class Command extends \yii\db\Command
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     public function renameTable($table, $newName)
     {
         throw new NotSupportedException('"' . __METHOD__ . '" is not supported.');
@@ -330,6 +359,7 @@ class Command extends \yii\db\Command
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     public function dropTable($table)
     {
         $sql = $this->db->getQueryBuilder()->dropTable($table);
@@ -340,6 +370,7 @@ class Command extends \yii\db\Command
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     public function truncateTable($table)
     {
         $sql = $this->db->getQueryBuilder()->truncateIndex($table);
@@ -350,9 +381,10 @@ class Command extends \yii\db\Command
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     public function addColumn($table, $column, $type)
     {
-        $sql = $this->db->getQueryBuilder()->addColumn($table, $column, $type);
+        $sql = $this->db->getQueryBuilder()->addColumn($table, $column, (string) $type);
 
         return $this->setSql($sql);
     }
@@ -360,6 +392,7 @@ class Command extends \yii\db\Command
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     public function dropColumn($table, $column)
     {
         $sql = $this->db->getQueryBuilder()->dropColumn($table, $column);
@@ -370,6 +403,7 @@ class Command extends \yii\db\Command
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     public function renameColumn($table, $oldName, $newName)
     {
         throw new NotSupportedException('"' . __METHOD__ . '" is not supported.');
@@ -378,6 +412,7 @@ class Command extends \yii\db\Command
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     public function alterColumn($table, $column, $type)
     {
         throw new NotSupportedException('"' . __METHOD__ . '" is not supported.');
@@ -385,7 +420,9 @@ class Command extends \yii\db\Command
 
     /**
      * {@inheritdoc}
+     * @param string|array<mixed> $columns
      */
+    #[\Override]
     public function addPrimaryKey($name, $table, $columns)
     {
         throw new NotSupportedException('"' . __METHOD__ . '" is not supported.');
@@ -394,6 +431,7 @@ class Command extends \yii\db\Command
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     public function dropPrimaryKey($name, $table)
     {
         throw new NotSupportedException('"' . __METHOD__ . '" is not supported.');
@@ -401,7 +439,10 @@ class Command extends \yii\db\Command
 
     /**
      * {@inheritdoc}
+     * @param string|array<mixed> $columns
+     * @param string|string[] $refColumns
      */
+    #[\Override]
     public function addForeignKey($name, $table, $columns, $refTable, $refColumns, $delete = null, $update = null)
     {
         throw new NotSupportedException('"' . __METHOD__ . '" is not supported.');
@@ -410,6 +451,7 @@ class Command extends \yii\db\Command
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     public function dropForeignKey($name, $table)
     {
         throw new NotSupportedException('"' . __METHOD__ . '" is not supported.');
@@ -417,7 +459,9 @@ class Command extends \yii\db\Command
 
     /**
      * {@inheritdoc}
+     * @param string|array<mixed> $columns
      */
+    #[\Override]
     public function createIndex($name, $table, $columns, $unique = false)
     {
         throw new NotSupportedException('"' . __METHOD__ . '" is not supported.');
@@ -426,6 +470,7 @@ class Command extends \yii\db\Command
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     public function dropIndex($name, $table)
     {
         throw new NotSupportedException('"' . __METHOD__ . '" is not supported.');
@@ -434,6 +479,7 @@ class Command extends \yii\db\Command
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     public function resetSequence($table, $value = null)
     {
         throw new NotSupportedException('"' . __METHOD__ . '" is not supported.');
@@ -442,6 +488,7 @@ class Command extends \yii\db\Command
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     public function checkIntegrity($check = true, $schema = '', $table = '')
     {
         throw new NotSupportedException('"' . __METHOD__ . '" is not supported.');

@@ -6,6 +6,8 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yii\sphinx\gii\model;
 
 use Yii;
@@ -23,17 +25,18 @@ use yii\helpers\Inflector;
  */
 class Generator extends \yii\gii\Generator
 {
-    public $db = 'sphinx';
-    public $ns = 'app\models';
-    public $indexName;
-    public $modelClass;
-    public $baseClass = 'yii\sphinx\ActiveRecord';
-    public $useIndexPrefix = false;
+    public string $db = 'sphinx';
+    public string $ns = 'app\models';
+    public string $indexName = '';
+    public string $modelClass = '';
+    public string $baseClass = 'yii\sphinx\ActiveRecord';
+    public bool $useIndexPrefix = false;
 
 
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     public function getName()
     {
         return 'Sphinx Model Generator';
@@ -42,6 +45,7 @@ class Generator extends \yii\gii\Generator
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     public function getDescription()
     {
         return 'This generator generates an ActiveRecord class for the specified Sphinx index.';
@@ -50,6 +54,7 @@ class Generator extends \yii\gii\Generator
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     public function rules()
     {
         return array_merge(parent::rules(), [
@@ -76,6 +81,7 @@ class Generator extends \yii\gii\Generator
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     public function attributeLabels()
     {
         return array_merge(parent::attributeLabels(), [
@@ -89,7 +95,9 @@ class Generator extends \yii\gii\Generator
 
     /**
      * {@inheritdoc}
+     * @return string[]
      */
+    #[\Override]
     public function hints()
     {
         return array_merge(parent::hints(), [
@@ -114,15 +122,15 @@ class Generator extends \yii\gii\Generator
 
     /**
      * {@inheritdoc}
+     * @return array<string, array{\yii\sphinx\Schema, string}>
      */
+    #[\Override]
     public function autoCompleteData()
     {
         $db = $this->getDbConnection();
         if ($db !== null) {
             return [
-                'indexName' => function () use ($db) {
-                    return $db->getSchema()->getIndexNames();
-                },
+                'indexName' => [$db->getSchema(), 'getIndexNames'],
             ];
         } else {
             return [];
@@ -131,7 +139,9 @@ class Generator extends \yii\gii\Generator
 
     /**
      * {@inheritdoc}
+     * @return string[]
      */
+    #[\Override]
     public function requiredTemplates()
     {
         return ['model.php'];
@@ -139,7 +149,9 @@ class Generator extends \yii\gii\Generator
 
     /**
      * {@inheritdoc}
+     * @return string[]
      */
+    #[\Override]
     public function stickyAttributes()
     {
         return array_merge(parent::stickyAttributes(), ['ns', 'db', 'baseClass']);
@@ -148,13 +160,14 @@ class Generator extends \yii\gii\Generator
     /**
      * {@inheritdoc}
      */
+    #[\Override]
     public function generate()
     {
         $files = [];
-        $db = $this->getDbConnection();
+        $db = $this->getDbConnection() ?? throw new \yii\base\InvalidConfigException("Missing Sphinx connection.");
         foreach ($this->getIndexNames() as $indexName) {
             $className = $this->generateClassName($indexName);
-            $indexSchema = $db->getIndexSchema($indexName);
+            $indexSchema = $db->getIndexSchema($indexName) ?? throw new \yii\base\InvalidConfigException("Unknown index $indexName.");
             $params = [
                 'indexName' => $indexName,
                 'className' => $className,
@@ -173,8 +186,8 @@ class Generator extends \yii\gii\Generator
 
     /**
      * Generates the attribute labels for the specified table.
-     * @param \yii\db\TableSchema $table the table schema
-     * @return array the generated attribute labels (name => label)
+     * @param \yii\sphinx\IndexSchema $table the table schema
+     * @return array<mixed> the generated attribute labels (name => label)
      */
     public function generateLabels($table)
     {
@@ -197,7 +210,7 @@ class Generator extends \yii\gii\Generator
     /**
      * Generates validation rules for the specified index.
      * @param \yii\sphinx\IndexSchema $index the index schema
-     * @return array the generated validation rules
+     * @return array<mixed> the generated validation rules
      */
     public function generateRules($index)
     {
@@ -241,9 +254,9 @@ class Generator extends \yii\gii\Generator
     /**
      * Validates the [[db]] attribute.
      */
-    public function validateDb()
+    public function validateDb(): void
     {
-        if (!Yii::$app->has($this->db)) {
+        if (!Yii::$app?->has($this->db)) {
             $this->addError('db', 'There is no application component named "' . $this->db . '".');
         } elseif (!Yii::$app->get($this->db) instanceof Connection) {
             $this->addError('db', 'The "' . $this->db . '" application component must be a Sphinx connection instance.');
@@ -253,7 +266,7 @@ class Generator extends \yii\gii\Generator
     /**
      * Validates the [[ns]] attribute.
      */
-    public function validateNamespace()
+    public function validateNamespace(): void
     {
         $this->ns = ltrim($this->ns, '\\');
         $path = Yii::getAlias('@' . str_replace('\\', '/', $this->ns), false);
@@ -265,7 +278,7 @@ class Generator extends \yii\gii\Generator
     /**
      * Validates the [[modelClass]] attribute.
      */
-    public function validateModelClass()
+    public function validateModelClass(): void
     {
         if ($this->isReservedKeyword($this->modelClass)) {
             $this->addError('modelClass', 'Class name cannot be a reserved PHP keyword.');
@@ -278,7 +291,7 @@ class Generator extends \yii\gii\Generator
     /**
      * Validates the [[indexName]] attribute.
      */
-    public function validateIndexName()
+    public function validateIndexName(): void
     {
         if (strpos($this->indexName, '*') !== false && substr_compare($this->indexName, '*', -1, 1)) {
             $this->addError('indexName', 'Asterisk is only allowed as the last character.');
@@ -299,11 +312,13 @@ class Generator extends \yii\gii\Generator
         }
     }
 
-    private $_indexNames;
-    private $_classNames;
+    /** @var string[]|null */
+    private ?array $_indexNames = null;
+    /** @var array<string, string> */
+    private array $_classNames = [];
 
     /**
-     * @return array the index names that match the pattern specified by [[indexName]].
+     * @return array<mixed> the index names that match the pattern specified by [[indexName]].
      */
     protected function getIndexNames()
     {
@@ -316,7 +331,12 @@ class Generator extends \yii\gii\Generator
         }
         $indexNames = [];
         if (strpos($this->indexName, '*') !== false) {
-            $indexNames = $db->getSchema()->getIndexNames();
+            $prefix = substr($this->indexName, 0, -1);
+            foreach ($db->getSchema()->getIndexNames() as $name) {
+                if (str_starts_with($name, $prefix)) {
+                    $indexNames[] = $name;
+                }
+            }
         } elseif (($index = $db->getIndexSchema($this->indexName, true)) !== null) {
             $indexNames[] = $this->indexName;
             $this->_classNames[$this->indexName] = $this->modelClass;
@@ -338,9 +358,9 @@ class Generator extends \yii\gii\Generator
         }
 
         $db = $this->getDbConnection();
-        if (preg_match("/^{$db->tablePrefix}(.*?)$/", $indexName, $matches)) {
+        if (preg_match("/^{$db?->tablePrefix}(.*?)$/", $indexName, $matches)) {
             $indexName = '{{%' . $matches[1] . '}}';
-        } elseif (preg_match("/^(.*?){$db->tablePrefix}$/", $indexName, $matches)) {
+        } elseif (preg_match("/^(.*?){$db?->tablePrefix}$/", $indexName, $matches)) {
             $indexName = '{{' . $matches[1] . '%}}';
         }
         return $indexName;
@@ -363,8 +383,11 @@ class Generator extends \yii\gii\Generator
 
         $db = $this->getDbConnection();
         $patterns = [];
-        $patterns[] = "/^{$db->tablePrefix}(.*?)$/";
-        $patterns[] = "/^(.*?){$db->tablePrefix}$/";
+        if (!empty($db->tablePrefix)) {
+            $prefix = preg_quote($db->tablePrefix, '/');
+            $patterns[] = "/^{$prefix}(.*?)$/";
+            $patterns[] = "/^(.*?){$prefix}$/";
+        }
         if (strpos($this->indexName, '*') !== false) {
             $pattern = $this->indexName;
             if (($pos = strrpos($pattern, '.')) !== false) {
@@ -384,10 +407,11 @@ class Generator extends \yii\gii\Generator
     }
 
     /**
-     * @return Connection the Sphinx connection as specified by [[db]].
+     * @return Connection|null the Sphinx connection as specified by [[db]].
      */
     protected function getDbConnection()
     {
-        return Yii::$app->get($this->db, false);
+        $db = Yii::$app?->get($this->db, false);
+        return $db instanceof Connection ? $db : null;
     }
 }

@@ -1,5 +1,13 @@
 <?php
 
+/**
+ * @link https://www.yiiframework.com/
+ * @copyright Copyright (c) 2008 Yii Software LLC
+ * @license https://www.yiiframework.com/license/
+ */
+
+declare(strict_types=1);
+
 namespace yiiunit\extensions\sphinx\data\ar;
 
 use yii\sphinx\ActiveQuery;
@@ -14,12 +22,13 @@ use yii\sphinx\ActiveQuery;
  */
 class ArticleDb extends ActiveRecordDb
 {
+    #[\Override]
     public static function tableName()
     {
         return 'yii2_test_article';
     }
 
-    public function getIndex()
+    public function getIndex(): ActiveQuery
     {
         return new ActiveQuery(ArticleIndex::class, [
             'primaryModel' => $this,

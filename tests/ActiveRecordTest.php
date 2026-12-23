@@ -6,24 +6,27 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yiiunit\extensions\sphinx;
 
-use yii\sphinx\ActiveQuery;
+use PHPUnit\Framework\Attributes\Depends;
+use PHPUnit\Framework\Attributes\Group;
 use yiiunit\extensions\sphinx\data\ar\ActiveRecord;
 use yiiunit\extensions\sphinx\data\ar\ArticleIndex;
 use yiiunit\extensions\sphinx\data\ar\RtIndex;
 
-/**
- * @group sphinx
- */
+#[Group('sphinx')]
 class ActiveRecordTest extends TestCase
 {
+    #[\Override]
     protected function setUp(): void
     {
         parent::setUp();
         ActiveRecord::$db = $this->getConnection();
     }
 
+    #[\Override]
     protected function tearDown(): void
     {
         $this->truncateIndex('yii2_test_rt_index');
@@ -36,24 +39,24 @@ class ActiveRecordTest extends TestCase
     {
         // find one
         $result = ArticleIndex::find();
-        $this->assertTrue($result instanceof ActiveQuery);
+        $this->assertSame(ArticleIndex::class, $result->modelClass);
         $article = $result->one();
-        $this->assertTrue($article instanceof ArticleIndex);
+        $this->assertInstanceOf(ArticleIndex::class, $article);
 
         // find all
         $articles = ArticleIndex::find()->all();
         $this->assertEquals(20, count($articles));
-        $this->assertTrue($articles[0] instanceof ArticleIndex);
-        $this->assertTrue($articles[1] instanceof ArticleIndex);
+        $this->assertInstanceOf(ArticleIndex::class, $articles[0]);
+        $this->assertInstanceOf(ArticleIndex::class, $articles[1]);
 
         // find fulltext
         $article = ArticleIndex::findOne(2);
-        $this->assertTrue($article instanceof ArticleIndex);
+        $this->assertInstanceOf(ArticleIndex::class, $article);
         $this->assertEquals(2, $article->id);
 
         // find by column values
         $article = ArticleIndex::findOne(['id' => 2, 'author_id' => 2]);
-        $this->assertTrue($article instanceof ArticleIndex);
+        $this->assertInstanceOf(ArticleIndex::class, $article);
         $this->assertEquals(2, $article->id);
         $this->assertEquals(2, $article->author_id);
         $article = ArticleIndex::findOne(['id' => 2, 'author_id' => 1]);
@@ -61,17 +64,18 @@ class ActiveRecordTest extends TestCase
 
         // find by attributes
         $article = ArticleIndex::find()->where(['author_id' => 2])->one();
-        $this->assertTrue($article instanceof ArticleIndex);
+        $this->assertInstanceOf(ArticleIndex::class, $article);
         $this->assertEquals(2, $article->id);
 
         // find by comparison
         $article = ArticleIndex::find()->where(['>', 'author_id', 1])->one();
-        $this->assertTrue($article instanceof ArticleIndex);
+        $this->assertInstanceOf(ArticleIndex::class, $article);
         $this->assertEquals(2, $article->id);
 
         // find custom column
         $article = ArticleIndex::find()->select(['*', '(5*2) AS custom_column'])
             ->where(['author_id' => 1])->one();
+        $this->assertInstanceOf(ArticleIndex::class, $article);
         $this->assertEquals(1, $article->id);
         $this->assertEquals(10, $article->custom_column);
 
@@ -90,6 +94,7 @@ class ActiveRecordTest extends TestCase
 
         // asArray
         $article = ArticleIndex::find()->where('id=2')->asArray()->one();
+        $this->assertIsArray($article);
         unset($article['add_date']);
         $this->assertEquals([
             'id' => '2',
@@ -100,23 +105,23 @@ class ActiveRecordTest extends TestCase
         // indexBy
         $articles = ArticleIndex::find()->indexBy('author_id')->orderBy('id DESC')->all();
         $this->assertEquals(10, count($articles));
-        $this->assertTrue($articles['1'] instanceof ArticleIndex);
-        $this->assertTrue($articles['2'] instanceof ArticleIndex);
+        $this->assertInstanceOf(ArticleIndex::class, $articles['1']);
+        $this->assertInstanceOf(ArticleIndex::class, $articles['2']);
 
         // indexBy callable
         $articles = ArticleIndex::find()->indexBy(function ($article) {
             return $article->id . '-' . $article->author_id;
         })->orderBy('id DESC')->all();
         $this->assertEquals(20, count($articles));
-        $this->assertTrue($articles['1001-1'] instanceof ArticleIndex);
-        $this->assertTrue($articles['1002-2'] instanceof ArticleIndex);
+        $this->assertInstanceOf(ArticleIndex::class, $articles['1001-1']);
+        $this->assertInstanceOf(ArticleIndex::class, $articles['1002-2']);
     }
 
     public function testFindBySql(): void
     {
         // find one
         $article = ArticleIndex::findBySql('SELECT * FROM yii2_test_article_index ORDER BY id DESC')->one();
-        $this->assertTrue($article instanceof ArticleIndex);
+        $this->assertInstanceOf(ArticleIndex::class, $article);
         $this->assertEquals(2, $article->author_id);
 
         // find all
@@ -125,7 +130,7 @@ class ActiveRecordTest extends TestCase
 
         // find with parameter binding
         $article = ArticleIndex::findBySql('SELECT * FROM yii2_test_article_index WHERE id=:id', [':id' => 13])->one();
-        $this->assertTrue($article instanceof ArticleIndex);
+        $this->assertInstanceOf(ArticleIndex::class, $article);
         $this->assertEquals(3, $article->author_id);
     }
 
@@ -146,9 +151,7 @@ class ActiveRecordTest extends TestCase
         $this->assertFalse($record->isNewRecord);
     }
 
-    /**
-     * @depends testInsert
-     */
+    #[Depends('testInsert')]
     public function testUpdate(): void
     {
         $record = new RtIndex();
@@ -161,7 +164,7 @@ class ActiveRecordTest extends TestCase
 
         // save
         $record = RtIndex::findOne(2);
-        $this->assertTrue($record instanceof RtIndex);
+        $this->assertInstanceOf(RtIndex::class, $record);
         $this->assertEquals(7, $record->type_id);
         $this->assertFalse($record->isNewRecord);
 
@@ -170,6 +173,7 @@ class ActiveRecordTest extends TestCase
         $this->assertEquals(9, $record->type_id);
         $this->assertFalse($record->isNewRecord);
         $record2 = RtIndex::findOne(['id' => 2]);
+        $this->assertNotNull($record2);
         $this->assertEquals(9, $record2->type_id);
         $this->assertSame([1, 2], $record->category);
 
@@ -178,12 +182,14 @@ class ActiveRecordTest extends TestCase
         $rows = RtIndex::find()->match($query)->all();
         $this->assertEmpty($rows);
         $record = RtIndex::findOne(2);
+        $this->assertNotNull($record);
         $record->content = 'Test content with ' . $query;
         $record->save();
         $rows = RtIndex::find()->match($query);
         $this->assertNotEmpty($rows);
 
         $record = RtIndex::findOne(2);
+        $this->assertNotNull($record);
         $this->assertSame(9, $record->type_id);
         $this->assertSame([1, 2], $record->category);
 
@@ -192,12 +198,14 @@ class ActiveRecordTest extends TestCase
         $rows = RtIndex::find()->match($query)->all();
         $this->assertEmpty($rows);
         $record = RtIndex::findOne(2);
+        $this->assertNotNull($record);
         $record->title = 'Test content with ' . $query;
         $record->save();
         $rows = RtIndex::find()->match($query);
         $this->assertNotEmpty($rows);
 
         $record = RtIndex::findOne(2);
+        $this->assertNotNull($record);
         $this->assertSame(9, $record->type_id);
         $this->assertSame([1, 2], $record->category);
 
@@ -206,12 +214,11 @@ class ActiveRecordTest extends TestCase
         $ret = RtIndex::updateAll(['type_id' => 55], $pk);
         $this->assertEquals(1, $ret);
         $record = RtIndex::findOne($pk);
+        $this->assertNotNull($record);
         $this->assertEquals(55, $record->type_id);
     }
 
-    /**
-     * @depends testInsert
-     */
+    #[Depends('testInsert')]
     public function testDelete(): void
     {
         // delete
@@ -224,6 +231,7 @@ class ActiveRecordTest extends TestCase
         $record->save();
 
         $record = RtIndex::findOne(2);
+        $this->assertNotNull($record);
         $record->delete();
         $record = RtIndex::findOne(2);
         $this->assertNull($record);
@@ -244,10 +252,10 @@ class ActiveRecordTest extends TestCase
     }
 
     /**
-     * @depends testInsert
      *
      * @see https://github.com/yiisoft/yii2-sphinx/issues/75
      */
+    #[Depends('testInsert')]
     public function testEmptyMva(): void
     {
         // delete
@@ -258,6 +266,7 @@ class ActiveRecordTest extends TestCase
         $record->save();
 
         $record = RtIndex::findOne(3);
+        $this->assertNotNull($record);
         $this->assertEquals([], $record->category);
     }
 
@@ -286,29 +295,29 @@ class ActiveRecordTest extends TestCase
 
     /**
      * @see https://github.com/yiisoft/yii2/issues/4830
-     *
-     * @depends testFind
      */
+    #[Depends('testFind')]
     public function testFindQueryReuse(): void
     {
         $result = ArticleIndex::find()->andWhere(['author_id' => 1]);
-        $this->assertTrue($result->one() instanceof ArticleIndex);
-        $this->assertTrue($result->one() instanceof ArticleIndex);
+        $first = $result->one();
+        $this->assertInstanceOf(ArticleIndex::class, $first);
+        $this->assertEquals($first, $result->one());
 
         $result = ArticleIndex::find()->match('dogs');
-        $this->assertTrue($result->one() instanceof ArticleIndex);
-        $this->assertTrue($result->one() instanceof ArticleIndex);
+        $first = $result->one();
+        $this->assertInstanceOf(ArticleIndex::class, $first);
+        $this->assertEquals($first, $result->one());
     }
 
     /**
      * @see https://github.com/yiisoft/yii2-sphinx/issues/30
-     *
-     * @depends testFind
      */
+    #[Depends('testFind')]
     public function testFindByStringPk(): void
     {
         $model = ArticleIndex::findOne('1');
-        $this->assertTrue($model instanceof ArticleIndex);
+        $this->assertInstanceOf(ArticleIndex::class, $model);
     }
 
     public function testEmulateExecution(): void

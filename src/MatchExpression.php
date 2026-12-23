@@ -6,6 +6,8 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yii\sphinx;
 
 use yii\base\BaseObject;
@@ -88,7 +90,7 @@ use yii\db\Expression;
 class MatchExpression extends BaseObject
 {
     /**
-     * @var string|array|Expression MATCH expression.
+     * @var string|array<mixed>|Expression|null MATCH expression.
      * For example: `['title' => 'Yii', 'content' => 'Sphinx']`.
      * Note: being specified as a plain string this value will not be quoted or escaped, do not pass
      * possible unsecured values (like the ones obtained from HTTP request) as a direct value.
@@ -96,7 +98,7 @@ class MatchExpression extends BaseObject
      */
     public $match;
     /**
-     * @var array list of match expression parameter values indexed by parameter placeholders.
+     * @var array<mixed> list of match expression parameter values indexed by parameter placeholders.
      * For example, `[':name' => 'Dan', ':age' => 31]`.
      * These parameters will be automatically escaped using [[Connection::escapeMatchValue()]] and inserted into MATCH
      * expression as a quoted strings.
@@ -106,9 +108,9 @@ class MatchExpression extends BaseObject
 
     /**
      * Constructor.
-     * @param string $match the MATCH expression
-     * @param array $params expression parameters.
-     * @param array $config name-value pairs that will be used to initialize the object properties
+     * @param string|array<mixed>|Expression|null $match the MATCH expression
+     * @param array<mixed> $params expression parameters.
+     * @param array<mixed> $config name-value pairs that will be used to initialize the object properties
      */
     public function __construct($match = null, $params = [], $config = [])
     {
@@ -125,8 +127,8 @@ class MatchExpression extends BaseObject
      *
      * The `$condition` parameter should be either a string (e.g. `'@name "John"'`) or an array.
      *
-     * @param string|array|Expression $condition the conditions that should be put in the MATCH expression.
-     * @param array $params the parameters (name => value) to be parsed into the query.
+     * @param string|array<mixed>|Expression $condition the conditions that should be put in the MATCH expression.
+     * @param array<mixed> $params the parameters (name => value) to be parsed into the query.
      * @return $this the expression object itself
      * @see andMatch()
      * @see orMatch()
@@ -141,9 +143,9 @@ class MatchExpression extends BaseObject
     /**
      * Adds an additional MATCH condition to the existing one.
      * The new condition and the existing one will be joined using the 'AND' (' ') operator.
-     * @param string|array|Expression $condition the new MATCH condition. Please refer to [[match()]]
+     * @param string|array<mixed>|Expression $condition the new MATCH condition. Please refer to [[match()]]
      * on how to specify this parameter.
-     * @param array $params the parameters (name => value) to be parsed into the query.
+     * @param array<mixed> $params the parameters (name => value) to be parsed into the query.
      * @return $this the expression object itself
      * @see match()
      * @see orMatch()
@@ -162,9 +164,9 @@ class MatchExpression extends BaseObject
     /**
      * Adds an additional MATCH condition to the existing one.
      * The new condition and the existing one will be joined using the 'OR' ('|') operator.
-     * @param string|array|Expression $condition the new WHERE condition. Please refer to [[match()]]
+     * @param string|array<mixed>|Expression $condition the new WHERE condition. Please refer to [[match()]]
      * on how to specify this parameter.
-     * @param array $params the parameters (name => value) to be parsed into the query.
+     * @param array<mixed> $params the parameters (name => value) to be parsed into the query.
      * @return $this the expression object itself
      * @see match()
      * @see andMatch()
@@ -182,7 +184,7 @@ class MatchExpression extends BaseObject
 
     /**
      * Sets the parameters to be parsed into the query.
-     * @param array $params list of expression parameter values indexed by parameter placeholders.
+     * @param array<mixed> $params list of expression parameter values indexed by parameter placeholders.
      * For example, `[':name' => 'Dan', ':age' => 31]`.
      * @return $this the expression object itself
      * @see addParams()
@@ -195,7 +197,7 @@ class MatchExpression extends BaseObject
 
     /**
      * Adds additional parameters to be parsed into the query.
-     * @param array $params list of expression parameter values indexed by parameter placeholders.
+     * @param array<mixed> $params list of expression parameter values indexed by parameter placeholders.
      * For example, `[':name' => 'Dan', ':age' => 31]`.
      * @return $this the expression object itself
      * @see params()
@@ -238,7 +240,7 @@ class MatchExpression extends BaseObject
      *
      * Note that unlike [[match()]], you cannot pass binding parameters to this method.
      *
-     * @param array $condition the conditions that should be put in the MATCH part.
+     * @param array<mixed> $condition the conditions that should be put in the MATCH part.
      * See [[match()]] on how to specify this parameter.
      * @return $this the query object itself
      * @see where()
@@ -263,7 +265,7 @@ class MatchExpression extends BaseObject
      * remove [[isEmpty()|empty query operands]]. As a result, this method is best suited
      * for building query conditions based on filter values entered by users.
      *
-     * @param array $condition the new MATCH condition. Please refer to [[match()]]
+     * @param array<mixed> $condition the new MATCH condition. Please refer to [[match()]]
      * on how to specify this parameter.
      * @return $this the query object itself
      * @see filterMatch()
@@ -287,7 +289,7 @@ class MatchExpression extends BaseObject
      * remove [[isEmpty()|empty query operands]]. As a result, this method is best suited
      * for building query conditions based on filter values entered by users.
      *
-     * @param array $condition the new MATCH condition. Please refer to [[match()]]
+     * @param array<mixed> $condition the new MATCH condition. Please refer to [[match()]]
      * on how to specify this parameter.
      * @return $this the query object itself
      * @see filterMatch()
@@ -306,8 +308,8 @@ class MatchExpression extends BaseObject
     /**
      * Removes [[isEmpty()|empty operands]] from the given query condition.
      *
-     * @param array $condition the original condition
-     * @return array the condition with [[isEmpty()|empty operands]] removed.
+     * @param array<mixed>|string|Expression $condition the original condition
+     * @return array<mixed>|string|Expression the condition with [[isEmpty()|empty operands]] removed.
      * @since 2.0.7
      */
     protected function filterCondition($condition)

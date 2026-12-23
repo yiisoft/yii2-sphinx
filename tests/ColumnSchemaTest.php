@@ -6,22 +6,28 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yiiunit\extensions\sphinx;
 
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use yii\sphinx\ColumnSchema;
 
-/**
- * @group sphinx
- */
+#[Group('sphinx')]
 class ColumnSchemaTest extends TestCase
 {
     /**
      * Data provider for [[testTypeCast]]
-     * @return array test data.
+     * @return array<mixed> test data.
      */
-    public function dataProviderTypeCast(): array
+    public static function dataProviderTypeCast(): array
     {
         return [
+            ['integer', 'integer', '', null],
+            ['boolean', 'boolean', '0', false],
+            ['boolean', 'boolean', '1', true],
+            ['json', 'array', '{"id":1}', '{"id":1}'],
             [
                 'integer',
                 'integer',
@@ -43,19 +49,12 @@ class ColumnSchemaTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider dataProviderTypeCast
-     *
-     * @param $type
-     * @param $phpType
-     * @param $value
-     * @param $expectedResult
-     */
-    public function testTypeCast($type, $phpType, $value, $expectedResult): void
+    #[DataProvider('dataProviderTypeCast')]
+    public function testTypeCast(string $type, string $phpType, mixed $value, mixed $expectedResult): void
     {
         $columnSchema = new ColumnSchema();
         $columnSchema->type = $type;
         $columnSchema->phpType = $phpType;
-        $this->assertEquals($expectedResult, $columnSchema->phpTypecast($value));
+        $this->assertSame($expectedResult, $columnSchema->phpTypecast($value));
     }
 }

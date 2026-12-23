@@ -6,8 +6,11 @@
  * @license https://www.yiiframework.com/license/
  */
 
+declare(strict_types=1);
+
 namespace yiiunit\extensions\sphinx;
 
+use PHPUnit\Framework\Attributes\Depends;
 use yii\sphinx\MatchExpression;
 
 class MatchExpressionTest extends TestCase
@@ -54,9 +57,7 @@ class MatchExpressionTest extends TestCase
         $this->assertEquals(['new' => 'value'], $match->params);
     }
 
-    /**
-     * @depends testMatch
-     */
+    #[Depends('testMatch')]
     public function testFilterMatch(): void
     {
         // should work with hash format
