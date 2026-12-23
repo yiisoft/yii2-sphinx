@@ -86,6 +86,13 @@ class MatchBuilderTest extends TestCase
         $this->assertEquals('(@name "special\@char") (@tag "special\\"char")', $builder->build($match));
     }
 
+    public function testParameterWithTrailingBackslash(): void
+    {
+        $match = new MatchExpression(['title' => '543524\\']);
+
+        $this->assertSame('@title "543524\\\\"', $this->createMatchBuilder()->build($match));
+    }
+
     #[Depends('testAndMatch')]
     public function testNotMatch(): void
     {
