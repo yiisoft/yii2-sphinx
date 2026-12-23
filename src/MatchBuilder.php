@@ -338,7 +338,7 @@ class MatchBuilder extends BaseObject
             // unable to use `str_replace()` because particular param name may be a substring of another param name
             $pattern = '/' . preg_quote($name, '/') . '\b/';
             $value = '"' . $this->db->escapeMatchValue($value) . '"';
-            $expression = preg_replace_callback($pattern, static fn(): string => $value, $expression)
+            $expression = preg_replace_callback($pattern, static fn (): string => $value, $expression)
                 ?? throw new \RuntimeException(preg_last_error_msg());
         }
 
