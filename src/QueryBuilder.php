@@ -320,10 +320,12 @@ class QueryBuilder extends BaseObject
                     if ($column === null || $column->isPrimaryKey) {
                         throw new InvalidParamException("Cannot infer a default value for column '$name'.");
                     }
-                    $value = match (true) {
-                        $column->isMva => [],
-                        $column->type === Schema::TYPE_STRING => '',
-                        default => 0,
+                    // Schema maps unrecognized database types to TYPE_STRING.
+                    $value = match ($column->dbType) {
+                        'mva', 'uint_set' => [],
+                        'field', 'string', 'ordinal' => '',
+                        'integer', 'int', 'uint', 'bigint', 'timestamp', 'bool', 'float' => 0,
+                        default => throw new InvalidParamException("Cannot infer a default value for column '$name'."),
                     };
                 }
                 $vs[] = $this->composeColumnValue($indexSchemas, $name, $value, $params);

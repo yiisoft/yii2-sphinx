@@ -481,6 +481,36 @@ class CommandTest extends TestCase
         $this->assertSame(['1,2', '3', $additionalNulls ? '' : '4'], array_column($rows, 'category'));
     }
 
+    #[TestWith(['insert', 'batchInsert'])]
+    #[TestWith(['replace', 'batchReplace'])]
+    public function testBatchNullsMatchOmittedColumns(string $single, string $batch): void
+    {
+        $db = $this->getConnection();
+        $index = 'yii2_test_rt_index';
+        $db->createCommand()->$single($index, ['id' => 1, 'content' => 'Test'])->execute();
+        $db->createCommand()->$batch($index, ['id', 'content', 'title', 'type_id', 'category'], [
+            [2, 'Test', null, null, null],
+            [3, 'Test', 'Third', 33, [4]],
+        ])->execute();
+
+        $rows = $db->createCommand("SELECT title, type_id, category FROM $index WHERE id IN (1, 2) ORDER BY id ASC")->queryAll();
+        $this->assertCount(2, $rows);
+        $this->assertSame($rows[0], $rows[1]);
+    }
+
+    public function testBatchWriteRejectsUnknownDatabaseType(): void
+    {
+        $db = $this->getConnection();
+        $index = 'yii2_test_rt_index';
+        $schema = $db->getIndexSchema($index);
+        $this->assertNotNull($schema);
+        $schema->columns['title']->dbType = 'unknown';
+
+        $this->expectException(InvalidParamException::class);
+        $this->expectExceptionMessage("Cannot infer a default value for column 'title'.");
+        $db->createCommand()->batchInsert($index, ['id', 'title'], [[1, 'First'], [2, null]]);
+    }
+
     #[TestWith(['id'])]
     #[TestWith(['unknown_column'])]
     public function testBatchWriteRejectsNullWithoutDefault(string $column): void
