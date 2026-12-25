@@ -26,6 +26,16 @@ class SchemaTest extends TestCase
         $this->assertContains('yii2_test_rt_index', $indexes);
     }
 
+    public function testRealTimeFieldProperties(): void
+    {
+        $index = $this->getConnection()->getIndexSchema('yii2_test_rt_index');
+        $this->assertNotNull($index);
+        $this->assertTrue($index->columns['title']->isField);
+        $this->assertTrue($index->columns['title']->isAttribute);
+        $this->assertTrue($index->columns['content']->isField);
+        $this->assertFalse($index->columns['content']->isAttribute);
+    }
+
     public function testGetIndexSchemas(): void
     {
         $schema = $this->getConnection()->getSchema();

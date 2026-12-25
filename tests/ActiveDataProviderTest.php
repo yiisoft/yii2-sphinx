@@ -31,6 +31,16 @@ class ActiveDataProviderTest extends TestCase
 
     // Tests :
 
+    public function testLowerBoundFromMetaRequiresExactCount(): void
+    {
+        $provider = new ActiveDataProvider([
+            'query' => (new Query())->from('yii2_test_article_index')->where(['author_id' => 1])->showMeta(true),
+            'db' => $this->getConnection(),
+        ]);
+        $provider->setMeta(['total_found' => '1', 'total_relation' => 'gte']);
+        $this->assertSame(101, $provider->getTotalCount());
+    }
+
     public function testQuery(): void
     {
         $query = new Query();

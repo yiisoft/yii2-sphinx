@@ -1,7 +1,7 @@
 Yii Framework 2 sphinx extension Change Log
 ===========================================
 
-2.2.0 under development
+3.0.0 under development
 ------------------------
 
 - Bug #166: Fix skipped commits and rollbacks and reject unsafe transactional updates and optimistic deletes (@s1lver)
@@ -15,6 +15,7 @@ Yii Framework 2 sphinx extension Change Log
 - Bug #113: Fix `batchInsert()` and `batchReplace()` when only some rows contain `null` in a column (@s1lver)
 - Enh #166: Raise the minimum PHP version to 8.3, and fix PHPStan level 8 errors (@s1lver)
 - Enh #166: Raise the minimum required Yii version from 2.0.54 to 2.0.56 (@s1lver)
+- Enh #145: Add Manticore Search support for schema discovery, real-time index updates and pagination (@s1lver)
 
 
 

@@ -185,12 +185,10 @@ class ActiveDataProvider extends \yii\data\ActiveDataProvider
         if (!empty($this->query->showMeta) && empty($this->query->having)) {
             $meta = $this->getMeta();
 
-            if (isset($meta['total_found'])) {
-                return (int) $meta['total_found'];
-            }
-
-            if (isset($meta['total'])) {
-                return (int) $meta['total'];
+            // Manticore may stop counting once it has enough hits for the page.
+            $total = $meta['total_found'] ?? $meta['total'] ?? null;
+            if ($total !== null && ($meta['total_relation'] ?? 'eq') === 'eq') {
+                return (int) $total;
             }
         }
 
