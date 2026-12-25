@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   tests:
-    name: PHP ${{ matrix.php }}-${{ matrix.os }}
+    name: ${{ matrix.engine }} PHP ${{ matrix.php }}-${{ matrix.os }}
 
     runs-on: ${{ matrix.os }}
 
@@ -36,6 +36,7 @@ jobs:
       matrix:
         os:
           - ubuntu-latest
+        engine: [sphinx, manticore]
         php:
           - "8.3"
           - "8.4"
@@ -50,7 +51,8 @@ jobs:
       - name: Run tests with phpunit
         env:
           PHP_VERSION: ${{ matrix.php }}
-        run: make test v="$PHP_VERSION"
+          SEARCH_ENGINE: ${{ matrix.engine }}
+        run: make test v="$PHP_VERSION" engine="$SEARCH_ENGINE"
 
       - name: Upload coverage to Codecov.
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1

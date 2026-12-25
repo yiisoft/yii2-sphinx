@@ -32,9 +32,27 @@ services:
     ports:
       - '3306:3306'
     healthcheck:
-      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost" ]
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1" ]
       timeout: 5s
-      retries: 2
+      interval: 3s
+      retries: 40
+
+  manticore:
+    image: manticoresearch/manticore:10.1.0
+    profiles: [manticore]
+    networks:
+      - yii2-sphinx
+    volumes:
+      - ./tests/data/manticore.conf:/etc/manticoresearch/manticore.conf:ro
+    entrypoint: ["sh", "-ec", "indexer --all && exec searchd --nodetach"]
+    healthcheck:
+      test: ["CMD", "mysql", "-h127.0.0.1", "-P19306", "-e", "SHOW TABLES"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      mysql:
+        condition: service_healthy
 
   sphinx:
     image: macbre/sphinxsearch:3.5.1
@@ -45,20 +63,20 @@ services:
       - '19306:19306'
     volumes:
       - ./runtime/data:/opt/sphinx/index
-      - ./tests/data/sphinx-3.5.1.conf:/opt/sphinx/conf/sphinx.conf
+      - ./tests/data/sphinx-3.5.1.conf:/tmp/sphinx.conf:ro
     environment:
       - SPHINX_BASE_DIR=/opt/sphinx/sphinx
     entrypoint: >
       sh -c "
-        cp /opt/sphinx/conf/sphinx.conf /tmp/sphinx.conf &&
         sed \"s~SPHINX_BASE_DIR~$${SPHINX_BASE_DIR}~g\" /tmp/sphinx.conf > /opt/sphinx/conf/sphinx.conf &&
         indexer --config /opt/sphinx/conf/sphinx.conf --all &&
         exec searchd --config /opt/sphinx/conf/sphinx.conf --nodetach
       "
     healthcheck:
-      test: [ "CMD", "searchd", "--status" ]
+      test: ["CMD", "nc", "-z", "127.0.0.1", "19306"]
+      interval: 2s
       timeout: 4s
-      retries: 3
+      retries: 30
     depends_on:
       mysql:
         condition: service_healthy

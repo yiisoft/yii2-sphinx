@@ -24,6 +24,8 @@ Requirements
 At least Sphinx version 2.0 is required. However, in order to use all extension features, Sphinx version 2.2.3 or
 higher is required.
 
+The extension also works with Manticore Search 10.1.0 through its MySQL protocol.
+Use the same `yii\sphinx\Connection` configuration with the host and SQL port of your Manticore server.
 
 Installation
 ------------

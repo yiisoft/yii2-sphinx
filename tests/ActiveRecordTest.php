@@ -93,9 +93,8 @@ class ActiveRecordTest extends TestCase
         $this->assertEquals(101, ArticleIndex::find()->favoriteAuthor()->count());
 
         // asArray
-        $article = ArticleIndex::find()->where('id=2')->asArray()->one();
+        $article = ArticleIndex::find()->select(['id', 'author_id', 'tag'])->where('id=2')->asArray()->one();
         $this->assertIsArray($article);
-        unset($article['add_date']);
         $this->assertEquals([
             'id' => '2',
             'author_id' => '2',

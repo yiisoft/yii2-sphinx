@@ -323,7 +323,7 @@ class QueryBuilder extends BaseObject
                     // Schema maps unrecognized database types to TYPE_STRING.
                     $value = match ($column->dbType) {
                         'mva', 'uint_set' => [],
-                        'field', 'string', 'ordinal' => '',
+                        'field', 'text', 'string', 'ordinal' => '',
                         'integer', 'int', 'uint', 'bigint', 'timestamp', 'bool', 'float' => 0,
                         default => throw new InvalidParamException("Cannot infer a default value for column '$name'."),
                     };

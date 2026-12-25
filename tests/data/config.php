@@ -16,7 +16,7 @@ declare(strict_types=1);
 
 $config = [
     'sphinx' => [
-        'dsn' => 'mysql:host=sphinx;port=19306;',
+        'dsn' => 'mysql:host=' . (getenv('SEARCH_ENGINE') ?: 'sphinx') . ';port=19306;',
         'username' => 'root',
         'password' => 'root',
     ],

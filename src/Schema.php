@@ -240,7 +240,7 @@ class Schema extends BaseObject
         $this->_indexTypes = [];
         $indexes = $this->findIndexes();
         foreach ($indexes as $index) {
-            $indexName = $index['Index'];
+            $indexName = $index['Table'] ?? $index['Index'];
             $this->_indexNames[] = $indexName;
             $this->_indexTypes[$indexName] = $index['Type'];
         }
@@ -536,8 +536,10 @@ class Schema extends BaseObject
             $column->type = self::TYPE_STRING;
         }
 
-        $column->isField = ($type === 'field');
-        $column->isAttribute = !$column->isField;
+        // Manticore can describe an indexed string and its attribute in a single row.
+        $properties = explode(' ', $info['Properties'] ?? '');
+        $column->isField = in_array($type, ['field', 'text'], true) || in_array('indexed', $properties, true);
+        $column->isAttribute = !$column->isField || in_array('attribute', $properties, true);
 
         $column->isMva = $type === 'mva' || $type === 'uint_set';
 
